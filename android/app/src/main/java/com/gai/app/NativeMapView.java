@@ -11,6 +11,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Outline;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.os.Handler;
@@ -154,6 +155,7 @@ public class NativeMapView extends View {
     private final Typeface mediumTypeface = Typeface.create("sans-serif-medium", Typeface.NORMAL);
     private final RectF tmpRect = new RectF();
     private final RectF tileDst = new RectF();
+    private final Rect tileSrc = new Rect();
 
     public NativeMapView(Context context) {
         super(context);
@@ -790,46 +792,35 @@ public class NativeMapView extends View {
         return true;
     }
 
-    private boolean levelCoversViewport(int level) {
-        int[] b = levelBounds.get(level);
-        if (b == null) return false;
-        double scale = Math.pow(2.0, zoom - level);
-        double cx = lonToX(lon, level);
-        double cy = latToY(lat, level);
-        double halfW = viewportW / (2.0 * scale);
-        double halfH = viewportH / (2.0 * scale);
-        double bx0 = b[0] * (double) tileSize;
-        double by0 = b[1] * (double) tileSize;
-        double bx1 = (b[2] + 1) * (double) tileSize;
-        double by1 = (b[3] + 1) * (double) tileSize;
-        return cx - halfW >= bx0 - 0.75 && cx + halfW <= bx1 + 0.75
-                && cy - halfH >= by0 - 0.75 && cy + halfH <= by1 + 0.75;
-    }
-
-    private boolean areVisibleTilesCached(int level) {
-        double scale = Math.pow(2.0, zoom - level);
-        double cx = lonToX(lon, level);
-        double cy = latToY(lat, level);
-        double halfW = viewportW / (2.0 * scale);
-        double halfH = viewportH / (2.0 * scale);
-        int minX = (int) Math.floor((cx - halfW) / tileSize);
-        int maxX = (int) Math.floor((cx + halfW) / tileSize);
-        int minY = (int) Math.floor((cy - halfH) / tileSize);
-        int maxY = (int) Math.floor((cy + halfH) / tileSize);
-        for (int x = minX; x <= maxX; x++) {
-            for (int y = minY; y <= maxY; y++) {
-                String path = tilePaths.get(tileKey(level, x, y));
-                if (path == null) return false;
-                if (tileCache.get(path) == null) return false;
-            }
+    private Bitmap getCachedTileBitmap(int level, int x, int y) {
+        String key = tileKey(level, x, y);
+        String hdPath = hdTilePaths.get(key);
+        if (hdPath != null) {
+            Bitmap hd = tileCache.get(hdPath);
+            if (hd != null) return hd;
         }
-        return true;
+        String path = tilePaths.get(key);
+        return path != null ? tileCache.get(path) : null;
     }
 
-    private void drawTilesLevel(Canvas canvas, int level) {
-        double scale = Math.pow(2.0, zoom - level);
-        double cx = lonToX(lon, level);
-        double cy = latToY(lat, level);
+    private boolean hasRequestableTile(int level, int x, int y) {
+        String key = tileKey(level, x, y);
+        String hdPath = hdTilePaths.get(key);
+        if (hdPath != null && !failedTiles.contains(hdPath)) return true;
+        String path = tilePaths.get(key);
+        return path != null && !failedTiles.contains(path);
+    }
+
+    /**
+     * Рисует тайлы целевого уровня, а для каждого из них берёт самый чёткий
+     * доступный тайл-предок (если детального тайла нет в офлайн-наборе или он
+     * ещё не загрузился). Так вместо растянутого z10 подставляется z16/z15/...,
+     * а загрузка запрашивается только для самого детального существующего уровня.
+     */
+    private void drawBestTiles(Canvas canvas, int targetLevel) {
+        double scale = Math.pow(2.0, zoom - targetLevel);
+        double cx = lonToX(lon, targetLevel);
+        double cy = latToY(lat, targetLevel);
         double halfW = viewportW / (2.0 * scale);
         double halfH = viewportH / (2.0 * scale);
         int minX = (int) Math.floor((cx - halfW) / tileSize);
@@ -837,16 +828,48 @@ public class NativeMapView extends View {
         int minY = (int) Math.floor((cy - halfH) / tileSize);
         int maxY = (int) Math.floor((cy + halfH) / tileSize);
         float tileCss = (float) (tileSize * scale);
+        // Не уходим глубже 8 уровней: иначе 256px тайл-предок даст < 1 px на суб-тайл.
+        int lowestLevel = Math.max(Math.max(1, minZoom), targetLevel - 8);
         for (int x = minX; x <= maxX; x++) {
             for (int y = minY; y <= maxY; y++) {
-                String key = tileKey(level, x, y);
-                if (!tilePaths.containsKey(key) && !hdTilePaths.containsKey(key)) continue;
-                Bitmap bmp = resolveTileBitmap(level, x, y);
+                Bitmap bmp = null;
+                int usedLevel = -1, usedX = 0, usedY = 0;
+                boolean requestedTop = false;
+                for (int level = targetLevel; level >= lowestLevel; level--) {
+                    int delta = targetLevel - level;
+                    int ax = x >> delta;
+                    int ay = y >> delta;
+                    String key = tileKey(level, ax, ay);
+                    if (!tilePaths.containsKey(key) && !hdTilePaths.containsKey(key)) continue;
+                    if (!requestedTop && hasRequestableTile(level, ax, ay)) {
+                        bmp = resolveTileBitmap(level, ax, ay);
+                        requestedTop = true;
+                    } else {
+                        bmp = getCachedTileBitmap(level, ax, ay);
+                    }
+                    if (bmp != null) {
+                        usedLevel = level;
+                        usedX = ax;
+                        usedY = ay;
+                        break;
+                    }
+                }
                 if (bmp == null) continue;
+                int delta = targetLevel - usedLevel;
+                int factor = 1 << delta;
+                int bw = bmp.getWidth();
+                int bh = bmp.getHeight();
+                int subX = x - (usedX << delta);
+                int subY = y - (usedY << delta);
+                tileSrc.set(
+                        subX * bw / factor,
+                        subY * bh / factor,
+                        (subX + 1) * bw / factor,
+                        (subY + 1) * bh / factor);
                 float left = (float) ((x * (double) tileSize - cx) * scale + viewportW / 2.0);
                 float top = (float) ((y * (double) tileSize - cy) * scale + viewportH / 2.0);
                 tileDst.set(left, top, left + tileCss, top + tileCss);
-                canvas.drawBitmap(bmp, null, tileDst, tilePaint);
+                canvas.drawBitmap(bmp, tileSrc, tileDst, tilePaint);
             }
         }
     }
@@ -855,19 +878,16 @@ public class NativeMapView extends View {
         if (!hasCoverage) return;
         if (zoom < 9f) {
             boolean drawn = drawOverview(canvas);
-            if (!drawn) drawTilesLevel(canvas, 10);
+            if (!drawn) drawBestTiles(canvas, 10);
             return;
         }
-        int detailLevel = -1;
-        boolean detailReady = false;
-        if (zoom >= 10.5f) {
-            detailLevel = Math.min(maxZoom, Math.max(11, Math.round(zoom)));
-            if (levelBounds.containsKey(detailLevel) && levelCoversViewport(detailLevel) && areVisibleTilesCached(detailLevel)) {
-                detailReady = true;
-            }
+        int targetLevel;
+        if (zoom < 10.5f) {
+            targetLevel = 10;
+        } else {
+            targetLevel = Math.min(maxZoom, Math.max(11, Math.round(zoom)));
         }
-        if (!detailReady) drawTilesLevel(canvas, 10);
-        if (detailLevel >= 0 && levelBounds.containsKey(detailLevel)) drawTilesLevel(canvas, detailLevel);
+        drawBestTiles(canvas, targetLevel);
     }
 
     private boolean isMarkerOnScreen() {

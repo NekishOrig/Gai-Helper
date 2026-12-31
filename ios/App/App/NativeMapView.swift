@@ -718,45 +718,19 @@ final class NativeMapView: UIView {
         return true
     }
 
-    private func levelCoversViewport(_ level: Int) -> Bool {
-        guard let b = levelBounds[level] else { return false }
-        let scale = pow(2.0, Double(zoom - Float(level)))
-        let cx = lonToX(lon, Float(level))
-        let cy = latToY(lat, Float(level))
-        let halfW = Double(viewportW) / (2.0 * scale)
-        let halfH = Double(viewportH) / (2.0 * scale)
-        let bx0 = Double(b.xMin) * Double(tileSize)
-        let by0 = Double(b.yMin) * Double(tileSize)
-        let bx1 = Double(b.xMax + 1) * Double(tileSize)
-        let by1 = Double(b.yMax + 1) * Double(tileSize)
-        return cx - halfW >= bx0 - 0.75 && cx + halfW <= bx1 + 0.75
-            && cy - halfH >= by0 - 0.75 && cy + halfH <= by1 + 0.75
+    private func hasRequestableTile(_ level: Int, _ x: Int, _ y: Int) -> Bool {
+        guard let path = tilePaths[tileKey(level, x, y)] else { return false }
+        return !failedTiles.contains(path)
     }
 
-    private func areVisibleTilesCached(_ level: Int) -> Bool {
-        let scale = pow(2.0, Double(zoom - Float(level)))
-        let cx = lonToX(lon, Float(level))
-        let cy = latToY(lat, Float(level))
-        let halfW = Double(viewportW) / (2.0 * scale)
-        let halfH = Double(viewportH) / (2.0 * scale)
-        let minX = Int(floor((cx - halfW) / Double(tileSize)))
-        let maxX = Int(floor((cx + halfW) / Double(tileSize)))
-        let minY = Int(floor((cy - halfH) / Double(tileSize)))
-        let maxY = Int(floor((cy + halfH) / Double(tileSize)))
-        if minX > maxX || minY > maxY { return false }
-        for x in minX...maxX {
-            for y in minY...maxY {
-                guard let path = tilePaths[tileKey(level, x, y)] else { return false }
-                if tileCache.object(forKey: path as NSString) == nil { return false }
-            }
-        }
-        return true
-    }
-
-    private func drawTilesLevel(_ level: Int) {
-        let scale = pow(2.0, Double(zoom - Float(level)))
-        let cx = lonToX(lon, Float(level))
-        let cy = latToY(lat, Float(level))
+    /// Рисует тайлы целевого уровня, а для каждого из них берёт самый чёткий
+    /// доступный тайл-предок (если детального тайла нет в офлайн-наборе или он
+    /// ещё не загрузился). Так вместо растянутого z10 подставляется z16/z15/...,
+    /// а загрузка запрашивается только для самого детального существующего уровня.
+    private func drawBestTiles(_ targetLevel: Int) {
+        let scale = pow(2.0, Double(zoom - Float(targetLevel)))
+        let cx = lonToX(lon, Float(targetLevel))
+        let cy = latToY(lat, Float(targetLevel))
         let halfW = Double(viewportW) / (2.0 * scale)
         let halfH = Double(viewportH) / (2.0 * scale)
         let minX = Int(floor((cx - halfW) / Double(tileSize)))
@@ -765,13 +739,56 @@ final class NativeMapView: UIView {
         let maxY = Int(floor((cy + halfH) / Double(tileSize)))
         if minX > maxX || minY > maxY { return }
         let tileCss = CGFloat(Double(tileSize) * scale)
+        // Не уходим глубже 8 уровней: иначе 256px тайл-предок даст < 1 px на суб-тайл.
+        let lowestLevel = max(max(1, minZoom), targetLevel - 8)
         for x in minX...maxX {
             for y in minY...maxY {
-                guard let path = tilePaths[tileKey(level, x, y)] else { continue }
-                guard let image = getTileImage(path) else { continue }
+                var image: UIImage?
+                var usedLevel = -1
+                var usedX = 0
+                var usedY = 0
+                var requestedTop = false
+                for level in stride(from: targetLevel, through: lowestLevel, by: -1) {
+                    let delta = targetLevel - level
+                    let ax = x >> delta
+                    let ay = y >> delta
+                    guard let path = tilePaths[tileKey(level, ax, ay)] else { continue }
+                    if !requestedTop && hasRequestableTile(level, ax, ay) {
+                        image = getTileImage(path)
+                        requestedTop = true
+                    } else {
+                        image = tileCache.object(forKey: path as NSString)
+                    }
+                    if image != nil {
+                        usedLevel = level
+                        usedX = ax
+                        usedY = ay
+                        break
+                    }
+                }
+                guard let tile = image else { continue }
                 let left = CGFloat((Double(x * tileSize) - cx) * scale + Double(viewportW) / 2.0)
                 let top = CGFloat((Double(y * tileSize) - cy) * scale + Double(viewportH) / 2.0)
-                image.draw(in: CGRect(x: left, y: top, width: tileCss, height: tileCss))
+                let dst = CGRect(x: left, y: top, width: tileCss, height: tileCss)
+                let delta = targetLevel - usedLevel
+                if delta == 0 {
+                    tile.draw(in: dst)
+                    continue
+                }
+                guard let cg = tile.cgImage else { continue }
+                let factor = 1 << delta
+                let bw = cg.width
+                let bh = cg.height
+                let subX = x - (usedX << delta)
+                let subY = y - (usedY << delta)
+                let crop = CGRect(
+                    x: subX * bw / factor,
+                    y: subY * bh / factor,
+                    width: bw / factor,
+                    height: bh / factor
+                )
+                guard let cropped = cg.cropping(to: crop) else { continue }
+                UIImage(cgImage: cropped, scale: tile.scale, orientation: tile.imageOrientation).draw(in: dst)
             }
         }
     }
@@ -780,19 +797,16 @@ final class NativeMapView: UIView {
         if !hasCoverage { return }
         if zoom < 9 {
             let drawn = drawOverview(ctx)
-            if !drawn { drawTilesLevel(10) }
+            if !drawn { drawBestTiles(10) }
             return
         }
-        var detailLevel = -1
-        var detailReady = false
-        if zoom >= 10.5 {
-            detailLevel = min(maxZoom, max(11, Int(zoom.rounded())))
-            if levelBounds[detailLevel] != nil && levelCoversViewport(detailLevel) && areVisibleTilesCached(detailLevel) {
-                detailReady = true
-            }
+        let targetLevel: Int
+        if zoom < 10.5 {
+            targetLevel = 10
+        } else {
+            targetLevel = min(maxZoom, max(11, Int(zoom.rounded())))
         }
-        if !detailReady { drawTilesLevel(10) }
-        if detailLevel >= 0 && levelBounds[detailLevel] != nil { drawTilesLevel(detailLevel) }
+        drawBestTiles(targetLevel)
     }
 
     private func isMarkerOnScreen() -> Bool {

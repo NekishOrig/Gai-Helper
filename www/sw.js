@@ -1,6 +1,6 @@
-const CACHE_NAME = 'gai-coap-v28';
+﻿const CACHE_NAME = 'gai-coap-v29';
 const CACHE_PREFIX = 'gai-coap-';
-// Таймаут сети для навигации/данных: на плохой сети быстро переходим на кэш
+// РўР°Р№РјР°СѓС‚ СЃРµС‚Рё РґР»СЏ РЅР°РІРёРіР°С†РёРё/РґР°РЅРЅС‹С…: РЅР° РїР»РѕС…РѕР№ СЃРµС‚Рё Р±С‹СЃС‚СЂРѕ РїРµСЂРµС…РѕРґРёРј РЅР° РєСЌС€
 const NAV_TIMEOUT_MS = 3500;
 const DATA_TIMEOUT_MS = 4000;
 
@@ -14,7 +14,7 @@ function fetchWithTimeout(request, timeoutMs, init) {
   );
 }
 
-// Базовые локальные ассеты, необходимые для запуска приложения офлайн
+// Р‘Р°Р·РѕРІС‹Рµ Р»РѕРєР°Р»СЊРЅС‹Рµ Р°СЃСЃРµС‚С‹, РЅРµРѕР±С…РѕРґРёРјС‹Рµ РґР»СЏ Р·Р°РїСѓСЃРєР° РїСЂРёР»РѕР¶РµРЅРёСЏ РѕС„Р»Р°Р№РЅ
 const assetsToCache = [
   './index.html',
   './styles.css',
@@ -43,8 +43,8 @@ const assetsToCache = [
   './icons/icon.svg'
 ];
 
-// Локальные офлайн-пакеты тайлов (диапазоны совпадают с assets/map/map-meta.json).
-// Собираем URL по диапазонам, чтобы precache покрывал всю карту офлайн.
+// Р›РѕРєР°Р»СЊРЅС‹Рµ РѕС„Р»Р°Р№РЅ-РїР°РєРµС‚С‹ С‚Р°Р№Р»РѕРІ (РґРёР°РїР°Р·РѕРЅС‹ СЃРѕРІРїР°РґР°СЋС‚ СЃ assets/map/map-meta.json).
+// РЎРѕР±РёСЂР°РµРј URL РїРѕ РґРёР°РїР°Р·РѕРЅР°Рј, С‡С‚РѕР±С‹ precache РїРѕРєСЂС‹РІР°Р» РІСЃСЋ РєР°СЂС‚Сѓ РѕС„Р»Р°Р№РЅ.
 const offlineTileSets = [
   {
     path: './assets/map/tiles/region/{z}/{x}/{y}.png',
@@ -79,7 +79,7 @@ function buildOfflineTileUrls() {
   return urls;
 }
 
-// Аккуратно кэшируем большой набор тайлов с ограничением параллельности
+// РђРєРєСѓСЂР°С‚РЅРѕ РєСЌС€РёСЂСѓРµРј Р±РѕР»СЊС€РѕР№ РЅР°Р±РѕСЂ С‚Р°Р№Р»РѕРІ СЃ РѕРіСЂР°РЅРёС‡РµРЅРёРµРј РїР°СЂР°Р»Р»РµР»СЊРЅРѕСЃС‚Рё
 async function cacheTiles(cache, urls) {
   const CONCURRENCY = 12;
   let index = 0;
@@ -91,7 +91,7 @@ async function cacheTiles(cache, urls) {
         const response = await fetch(url, { cache: 'no-cache' });
         if (response && response.ok) await cache.put(url, response);
       } catch (err) {
-        // Один отсутствующий тайл не должен ломать установку SW
+        // РћРґРёРЅ РѕС‚СЃСѓС‚СЃС‚РІСѓСЋС‰РёР№ С‚Р°Р№Р» РЅРµ РґРѕР»Р¶РµРЅ Р»РѕРјР°С‚СЊ СѓСЃС‚Р°РЅРѕРІРєСѓ SW
       }
     }
   }
@@ -129,10 +129,10 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   const isSameOrigin = url.origin === self.location.origin;
 
-  // Внешние запросы (НСИС, Overpass и т.п.) не перехватываем — они онлайн по природе
+  // Р’РЅРµС€РЅРёРµ Р·Р°РїСЂРѕСЃС‹ (РќРЎРРЎ, Overpass Рё С‚.Рї.) РЅРµ РїРµСЂРµС…РІР°С‚С‹РІР°РµРј вЂ” РѕРЅРё РѕРЅР»Р°Р№РЅ РїРѕ РїСЂРёСЂРѕРґРµ
   if (!isSameOrigin) return;
 
-  // Навигация: сеть с таймаутом → кэш → index.html из кэша (офлайн-запуск)
+  // РќР°РІРёРіР°С†РёСЏ: СЃРµС‚СЊ СЃ С‚Р°Р№РјР°СѓС‚РѕРј в†’ РєСЌС€ в†’ index.html РёР· РєСЌС€Р° (РѕС„Р»Р°Р№РЅ-Р·Р°РїСѓСЃРє)
   if (event.request.mode === 'navigate') {
     event.respondWith((async () => {
       try {
@@ -148,13 +148,13 @@ self.addEventListener('fetch', event => {
         if (cached) return cached;
         const shell = await caches.match('./index.html');
         if (shell) return shell;
-        return new Response('Офлайн', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+        return new Response('РћС„Р»Р°Р№РЅ', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
       }
     })());
     return;
   }
 
-  // Данные и метаданные карты — сначала сеть (для обновлений), при отсутствии сети — кэш
+  // Р”Р°РЅРЅС‹Рµ Рё РјРµС‚Р°РґР°РЅРЅС‹Рµ РєР°СЂС‚С‹ вЂ” СЃРЅР°С‡Р°Р»Р° СЃРµС‚СЊ (РґР»СЏ РѕР±РЅРѕРІР»РµРЅРёР№), РїСЂРё РѕС‚СЃСѓС‚СЃС‚РІРёРё СЃРµС‚Рё вЂ” РєСЌС€
   const isData = (
     url.pathname.endsWith('/data/content.json') ||
     url.pathname.endsWith('/data/versions.json') ||
@@ -187,8 +187,8 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Остальные локальные ресурсы (HTML, CSS, JS, шрифты, иконки, PNG, тайлы):
-  // кэш → сеть с сохранением в кэш. Тайлы после install уже в кэше.
+  // РћСЃС‚Р°Р»СЊРЅС‹Рµ Р»РѕРєР°Р»СЊРЅС‹Рµ СЂРµСЃСѓСЂСЃС‹ (HTML, CSS, JS, С€СЂРёС„С‚С‹, РёРєРѕРЅРєРё, PNG, С‚Р°Р№Р»С‹):
+  // РєСЌС€ в†’ СЃРµС‚СЊ СЃ СЃРѕС…СЂР°РЅРµРЅРёРµРј РІ РєСЌС€. РўР°Р№Р»С‹ РїРѕСЃР»Рµ install СѓР¶Рµ РІ РєСЌС€Рµ.
   event.respondWith(
     caches.match(event.request, { ignoreSearch: true }).then(response => {
       if (response) return response;
@@ -202,3 +202,4 @@ self.addEventListener('fetch', event => {
     })
   );
 });
+
