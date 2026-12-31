@@ -1,12 +1,12 @@
 {
   "schema": 1,
-  "version": "2026.12.31.1",
-  "updated": "2026-12-31T13:22:45.893Z",
+  "version": "2026.12.31.2",
+  "updated": "2026-12-31T13:59:25.766Z",
   "baseUrl": "",
   "files": {
     "content.json": {
-      "sha256": "886ef8d39b4fe91bab79ff0a2a8d961b47a59a32c4188d496fcb9ab9054d7d0e",
-      "size": 33937
+      "sha256": "80c1061d933a5201d5217ea1bd1bfa6d87dca16b9365bc57dacbeb32c7f728e1",
+      "size": 37534
     },
     "pdd.json": {
       "sha256": "84c88de2ff9ec74c580fe05b53a57662f7f5377764b51cff5e32c51ad28582bd",
