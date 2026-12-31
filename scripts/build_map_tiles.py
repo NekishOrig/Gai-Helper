@@ -515,10 +515,12 @@ class Renderer:
 # ---------------------------------------------------------------------------
 # Сборка
 # ---------------------------------------------------------------------------
-def collect_chunks(zooms, name):
+def collect_chunks(zooms, name, max_step=None):
     chunks = []
     for z, r in zooms.items():
         step = r['chunk_tiles']
+        if max_step:
+            step = min(step, max_step)
         for x0 in range(r['xMin'], r['xMax'] + 1, step):
             x1 = min(r['xMax'], x0 + step - 1)
             for y0 in range(r['yMin'], r['yMax'] + 1, step):
@@ -594,7 +596,10 @@ def build_set(renderer, set_cfg, zoom_filter=None):
     tile_px = TILE * scale
     root = tiles_root(scale)
     ext = tile_ext(scale)
-    chunks = collect_chunks(zooms, name)
+    # При рендере @2x (deviceScaleFactor=2) канвас Edge ограничен 4096 px,
+    # поэтому чанк не больше 8x8 тайлов (2048 CSS px -> 4096 px физически).
+    max_step = 8 if scale > 1 else None
+    chunks = collect_chunks(zooms, name, max_step)
     total_tiles = sum(c['tiles'] for c in chunks)
     log(f"Набор «{name}» [x{scale}, {tile_px}px {ext.upper()}]: {len(chunks)} чанков, {total_tiles} тайлов")
     done_chunks = 0
