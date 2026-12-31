@@ -85,6 +85,12 @@ final class NativeMapView: UIView {
             ?? URL(fileURLWithPath: NSTemporaryDirectory())
         return base.appendingPathComponent("GaiMapTilesV2", isDirectory: true)
     }()
+    // Ограничение дискового кэша удалённых тайлов: как в SW (6000 файлов), плюс лимит по объёму.
+    private static let remoteTileCacheMaxFiles = 6000
+    private static let remoteTileCacheMaxBytes: Int64 = 300 * 1024 * 1024
+    private static let remoteTileTrimInterval = 64
+    private let remoteTileCacheLock = NSLock()
+    private var remoteTileWritesUntilTrim = 1
 
     // ---- Состояние вида ----
     private var lat = 61.25
@@ -112,7 +118,8 @@ final class NativeMapView: UIView {
     // ---- Ресурсы и кэш тайлов ----
     private let tileCache = NSCache<NSString, UIImage>()
     private var pendingTiles = Set<String>()
-    private var failedTiles = Set<String>()
+    // Временный бан на повторную загрузку битого/недоступного тайла (а не навсегда).
+    private var failedTileRetryAfter: [String: TimeInterval] = [:]
     private let tileQueue = DispatchQueue(label: "NativeMapTiles", qos: .userInitiated, attributes: .concurrent)
     private var overviewImage: UIImage?
     private var overviewRequested = false
@@ -245,6 +252,7 @@ final class NativeMapView: UIView {
         remoteMinZoom = 11
         remoteMaxZoom = 17
         remoteRetryAfter.removeAll()
+        failedTileRetryAfter.removeAll()
 
         if let tiles = meta["tiles"] as? [String: Any] {
             minZoom = max(1, Self.intValue(tiles["min_zoom"]) ?? 8)
@@ -680,8 +688,21 @@ final class NativeMapView: UIView {
         return max(1, pixels * 4)
     }
 
+    private func isTileFailed(_ path: String) -> Bool {
+        guard let until = failedTileRetryAfter[path] else { return false }
+        if CACurrentMediaTime() >= until {
+            failedTileRetryAfter.removeValue(forKey: path)
+            return false
+        }
+        return true
+    }
+
+    private func markTileFailed(_ path: String) {
+        failedTileRetryAfter[path] = CACurrentMediaTime() + 5.0
+    }
+
     private func requestTile(_ path: String) {
-        if pendingTiles.contains(path) || failedTiles.contains(path) { return }
+        if pendingTiles.contains(path) || isTileFailed(path) { return }
         pendingTiles.insert(path)
         tileQueue.async { [weak self] in
             let image = Self.decodeImage(path)
@@ -690,9 +711,10 @@ final class NativeMapView: UIView {
                 self.pendingTiles.remove(path)
                 if self.destroyed { return }
                 if let image = image {
+                    self.failedTileRetryAfter.removeValue(forKey: path)
                     self.tileCache.setObject(image, forKey: path as NSString, cost: self.imageCost(image))
                 } else {
-                    self.failedTiles.insert(path)
+                    self.markTileFailed(path)
                 }
                 self.setNeedsDisplay()
             }
@@ -700,7 +722,7 @@ final class NativeMapView: UIView {
     }
 
     private func getTileImage(_ path: String) -> UIImage? {
-        if failedTiles.contains(path) { return nil }
+        if isTileFailed(path) { return nil }
         if let cached = tileCache.object(forKey: path as NSString) { return cached }
         requestTile(path)
         return nil
@@ -743,13 +765,44 @@ final class NativeMapView: UIView {
         let top = CGFloat(topWorld - centerY + Double(viewportH) / 2.0)
         let w = CGFloat(Double(overviewWidth) * scale)
         let h = CGFloat(Double(overviewHeight) * scale)
-        overview.draw(in: CGRect(x: left, y: top, width: w, height: h))
+        if w <= 0 || h <= 0 { return false }
+        // Рисуем только видимую часть обзора: на больших зумах это защищает от
+        // гигантского масштабирования и от пустого кадра, пока грузятся тайлы.
+        let visL = max(CGFloat(0), left)
+        let visT = max(CGFloat(0), top)
+        let visR = min(viewportW, left + w)
+        let visB = min(viewportH, top + h)
+        if visR <= visL || visB <= visT { return true }
+        guard let cg = overview.cgImage else { return false }
+        let bw = cg.width
+        let bh = cg.height
+        if bw <= 0 || bh <= 0 { return false }
+        let sx0d = Double((visL - left) / w) * Double(bw)
+        let sx1d = Double((visR - left) / w) * Double(bw)
+        let sy0d = Double((visT - top) / h) * Double(bh)
+        let sy1d = Double((visB - top) / h) * Double(bh)
+        let sx0 = max(0, min(bw - 1, Int(floor(sx0d))))
+        let sy0 = max(0, min(bh - 1, Int(floor(sy0d))))
+        let sx1 = max(sx0 + 1, min(bw, Int(ceil(sx1d))))
+        let sy1 = max(sy0 + 1, min(bh, Int(ceil(sy1d))))
+        if sx1 <= sx0 || sy1 <= sy0 { return true }
+        let scaleX = w / CGFloat(bw)
+        let scaleY = h / CGFloat(bh)
+        let crop = CGRect(x: sx0, y: sy0, width: sx1 - sx0, height: sy1 - sy0)
+        guard let cropped = cg.cropping(to: crop) else { return false }
+        let dst = CGRect(
+            x: left + CGFloat(sx0) * scaleX,
+            y: top + CGFloat(sy0) * scaleY,
+            width: CGFloat(sx1 - sx0) * scaleX,
+            height: CGFloat(sy1 - sy0) * scaleY
+        )
+        UIImage(cgImage: cropped, scale: overview.scale, orientation: overview.imageOrientation).draw(in: dst)
         return true
     }
 
     private func hasRequestableTile(_ level: Int, _ x: Int, _ y: Int) -> Bool {
         guard let path = tilePaths[tileKey(level, x, y)] else { return false }
-        return !failedTiles.contains(path)
+        return !isTileFailed(path)
     }
 
     private func isRemoteEligible(_ level: Int, _ x: Int, _ y: Int) -> Bool {
@@ -787,7 +840,40 @@ final class NativeMapView: UIView {
         return nil
     }
 
+    private func maybeTrimRemoteTileCache() {
+        remoteTileCacheLock.lock()
+        defer { remoteTileCacheLock.unlock() }
+        remoteTileWritesUntilTrim -= 1
+        if remoteTileWritesUntilTrim > 0 { return }
+        remoteTileWritesUntilTrim = Self.remoteTileTrimInterval
+        let fm = FileManager.default
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]
+        guard let enumerator = fm.enumerator(at: remoteTileDir, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles]) else { return }
+        var entries: [(url: URL, size: Int64, date: Date)] = []
+        var totalBytes: Int64 = 0
+        for case let url as URL in enumerator {
+            guard url.pathExtension.lowercased() == "png",
+                  let values = try? url.resourceValues(forKeys: keys),
+                  values.isRegularFile == true else { continue }
+            let size = Int64(values.fileSize ?? 0)
+            totalBytes += size
+            entries.append((url, size, values.contentModificationDate ?? Date.distantPast))
+        }
+        var count = entries.count
+        if count <= Self.remoteTileCacheMaxFiles && totalBytes <= Self.remoteTileCacheMaxBytes { return }
+        entries.sort { $0.date < $1.date }
+        for entry in entries {
+            if count <= Self.remoteTileCacheMaxFiles && totalBytes <= Self.remoteTileCacheMaxBytes { break }
+            if (try? fm.removeItem(at: entry.url)) != nil {
+                count -= 1
+                totalBytes -= entry.size
+            }
+        }
+    }
+
     private static func fetchRemoteTileData(_ url: URL) -> Data? {
+        // Не полагаемся на reachability (VPN/Private Relay/captive portal часто дают
+        // ложное «нет сети»): пробуем запрос, ошибку обрабатываем по таймауту.
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
         request.setValue("GaiHelper/1.0 (iOS; offline map tile cache)", forHTTPHeaderField: "User-Agent")
         request.setValue("image/png,image/*;q=0.8,*/*;q=0.5", forHTTPHeaderField: "Accept")
@@ -821,10 +907,13 @@ final class NativeMapView: UIView {
             let fm = FileManager.default
             if fm.fileExists(atPath: file.path), let diskImage = UIImage(contentsOfFile: file.path) {
                 image = diskImage
+                // Продлеваем жизнь часто используемого тайла в дисковом кэше.
+                try? fm.setAttributes([.modificationDate: Date()], ofItemAtPath: file.path)
             } else if let url = URL(string: urlString), let data = Self.fetchRemoteTileData(url) {
                 let dir = file.deletingLastPathComponent()
                 try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
                 try? data.write(to: file, options: .atomic)
+                self?.maybeTrimRemoteTileCache()
                 image = UIImage(data: data)
             }
             DispatchQueue.main.async {
@@ -932,9 +1021,11 @@ final class NativeMapView: UIView {
 
     private func drawMap(_ ctx: CGContext) {
         if !hasCoverage { return }
+        // Обзор всегда рисуем как подложку: пока грузятся/не загрузились тайлы
+        // нужного зума, пользователь видит карту, а не пустой фон.
+        let overviewDrawn = drawOverview(ctx)
         if zoom < 9 {
-            let drawn = drawOverview(ctx)
-            if !drawn { drawBestTiles(10) }
+            if !overviewDrawn { drawBestTiles(10) }
             return
         }
         let targetLevel: Int
@@ -1504,6 +1595,7 @@ final class NativeMapView: UIView {
         tileSets.removeAll()
         levelBounds.removeAll()
         remoteRetryAfter.removeAll()
+        failedTileRetryAfter.removeAll()
         activeTouches.removeAll()
         listener = nil
     }

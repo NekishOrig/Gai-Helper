@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = 'gai-coap-v33';
+﻿const CACHE_NAME = 'gai-coap-v34';
 const CACHE_PREFIX = 'gai-coap-';
 const REMOTE_TILE_CACHE = 'gai-map-tiles-v2';
 const OLD_REMOTE_TILE_CACHES = ['gai-map-tiles-v1'];
@@ -131,6 +131,8 @@ async function respondRemoteTile(request) {
   const cache = await caches.open(REMOTE_TILE_CACHE);
   const cached = await cache.match(request, { ignoreSearch: true });
   if (cached) return cached;
+  // Не доверяем navigator.onLine (в WebView он бывает false при рабочей сети) —
+  // просто пробуем fetch и обрабатываем ошибку.
   try {
     const response = await fetch(request);
     const blocked = response && response.headers && response.headers.get('x-blocked');

@@ -5005,21 +5005,23 @@
                 return { ok: true, primary: fields.vin || fields.plate || fields.body || fields.chassis, text: lines.join('\n'), lines };
             }
 
-            if (clearBtn) {
-                clearBtn.addEventListener('click', () => {
-                    Object.values(vehicle).concat(Object.values(person)).forEach(el => {
-                        if (!el) return;
-                        if (el.type === 'date') {
-                            el.value = (el === vehicle.date || el === person.date) ? localTodayIso() : '';
-                        } else {
-                            el.value = '';
-                        }
-                    });
-                    if (person.birth) person.birth.max = localTodayIso();
-                    if (person.docType) person.docType.value = docTypes.length ? String(docTypes[0].value) : '';
-                    syncPersonDocConstraints();
-                    clearPolicyMessages();
+            function resetPolicyForm() {
+                Object.values(vehicle).concat(Object.values(person)).forEach(el => {
+                    if (!el) return;
+                    if (el.type === 'date') {
+                        el.value = (el === vehicle.date || el === person.date) ? localTodayIso() : '';
+                    } else {
+                        el.value = '';
+                    }
                 });
+                if (person.birth) person.birth.max = localTodayIso();
+                if (person.docType) person.docType.value = docTypes.length ? String(docTypes[0].value) : '';
+                syncPersonDocConstraints();
+                clearPolicyMessages();
+            }
+
+            if (clearBtn) {
+                clearBtn.addEventListener('click', resetPolicyForm);
             }
 
             const inAppPlugin = isNativeApp() ? getAppUpdatePlugin() : null;
@@ -5051,6 +5053,7 @@
                 if (canOpenInApp) {
                     const openedInApp = await openPolicyInApp();
                     if (openedInApp) {
+                        resetPolicyForm();
                         if (res.ok) {
                             const key = copied ? 'policy.messages.copiedPrimaryInApp' : 'policy.messages.openingInApp';
                             showCopyInfo(fmt(getContent(key, ''), { primary: res.primary, offlineNote }));
@@ -5064,6 +5067,9 @@
                         showPolicyError(getContent('policy.messages.openFailed', ''));
                         return;
                     }
+                    resetPolicyForm();
+                } else {
+                    resetPolicyForm();
                 }
 
                 if (res.ok) {

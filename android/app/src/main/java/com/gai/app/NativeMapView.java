@@ -101,15 +101,23 @@ public class NativeMapView extends View {
     private int remoteMaxZoom = 17;
     private final HashMap<String, Long> remoteRetryAfter = new HashMap<>();
     private File remoteTileDir = null;
+    // Ограничение дискового кэша удалённых тайлов: как в SW (6000 файлов), плюс лимит по объёму.
+    private static final int REMOTE_TILE_CACHE_MAX_FILES = 6000;
+    private static final long REMOTE_TILE_CACHE_MAX_BYTES = 300L * 1024L * 1024L;
+    private static final int REMOTE_TILE_TRIM_INTERVAL = 64;
+    private static final long LOCAL_TILE_FAILURE_RETRY_MS = 8000L;
+    private static final long REMOTE_TILE_FAILURE_RETRY_MS = 5000L;
+    private final Object remoteTileCacheLock = new Object();
+    private int remoteTileWritesUntilTrim = 1;
 
     // ---- Состояние вида ----
-    private double lat = 61.25;
-    private double lon = 73.43;
-    private float zoom = 11f;
+    private volatile double lat = 61.25;
+    private volatile double lon = 73.43;
+    private volatile float zoom = 11f;
     private float offsetX = 0f; // CSS px: смещение полного вьюпорта относительно видимого view
     private float offsetY = 0f;
-    private float viewportW = 0f; // CSS px
-    private float viewportH = 0f;
+    private volatile float viewportW = 0f; // CSS px
+    private volatile float viewportH = 0f;
     private boolean roundCorners = true;
 
     // ---- UI-состояние ----
@@ -128,8 +136,12 @@ public class NativeMapView extends View {
     // ---- Ресурсы и кэш тайлов ----
     private final LruCache<String, Bitmap> tileCache;
     private final Set<String> pendingTiles = new HashSet<>();
-    private final Set<String> failedTiles = new HashSet<>();
-    private final ExecutorService executor;
+    // Временный бан на повторную загрузку битого/недоступного тайла (а не навсегда).
+    private final HashMap<String, Long> failedTileRetryAfter = new HashMap<>();
+    // Локальные ассеты декодируются отдельным пулом, чтобы сетевые загрузки
+    // не занимали потоки и не тормозили офлайн-тайлы.
+    private final ExecutorService tileExecutor;
+    private final ExecutorService remoteExecutor;
     private final Handler mainHandler;
     private Bitmap overviewBitmap = null;
     private boolean overviewRequested = false;
@@ -199,8 +211,13 @@ public class NativeMapView extends View {
                 return Math.max(1, value.getByteCount() / 1024);
             }
         };
-        executor = Executors.newFixedThreadPool(2, r -> {
+        tileExecutor = Executors.newFixedThreadPool(2, r -> {
             Thread t = new Thread(r, "NativeMapTiles");
+            t.setDaemon(true);
+            return t;
+        });
+        remoteExecutor = Executors.newFixedThreadPool(4, r -> {
+            Thread t = new Thread(r, "NativeMapRemoteTiles");
             t.setDaemon(true);
             return t;
         });
@@ -274,6 +291,7 @@ public class NativeMapView extends View {
         remoteMinZoom = 11;
         remoteMaxZoom = 17;
         remoteRetryAfter.clear();
+        failedTileRetryAfter.clear();
         if (tiles != null) {
             minZoom = Math.max(1, tiles.optInt("min_zoom", 8));
             maxZoom = Math.max(minZoom, Math.min(20, tiles.optInt("max_zoom", 17)));
@@ -721,17 +739,61 @@ public class NativeMapView extends View {
     // Кэш и загрузка тайлов
     // ------------------------------------------------------------------
     private Bitmap decodeAsset(String path) {
+        return decodeAsset(path, 0);
+    }
+
+    private Bitmap decodeAsset(String path, int inSampleSize) {
+        BitmapFactory.Options opts = null;
+        if (inSampleSize > 1) {
+            opts = new BitmapFactory.Options();
+            opts.inSampleSize = inSampleSize;
+        }
         try (InputStream in = assets.open(path)) {
-            return BitmapFactory.decodeStream(in);
+            try {
+                return BitmapFactory.decodeStream(in, null, opts);
+            } catch (OutOfMemoryError oom) {
+                return null;
+            }
         } catch (Exception e) {
             return null;
         }
     }
 
+    private boolean isTileFailed(String path) {
+        if (path == null) return true;
+        Long until = failedTileRetryAfter.get(path);
+        if (until == null) return false;
+        if (System.currentTimeMillis() >= until) {
+            failedTileRetryAfter.remove(path);
+            return false;
+        }
+        return true;
+    }
+
+    private void markTileFailed(String path) {
+        if (path != null) {
+            failedTileRetryAfter.put(path, System.currentTimeMillis() + LOCAL_TILE_FAILURE_RETRY_MS);
+        }
+    }
+
+    /**
+     * Встроенный тайл считается недоступным, если оба его варианта (PNG и @2x WebP)
+     * отсутствуют или не декодируются. В этом случае разрешаем сетевой фолбэк,
+     * чтобы не оставлять дырку на карте навсегда.
+     */
+    private boolean isBundledUnavailable(int level, int x, int y) {
+        String key = tileKey(level, x, y);
+        String basePath = tilePaths.get(key);
+        String hdPath = hdTilePaths.get(key);
+        boolean baseOk = basePath != null && !isTileFailed(basePath);
+        boolean hdOk = hdPath != null && !isTileFailed(hdPath);
+        return !baseOk && !hdOk;
+    }
+
     private void requestTile(final String path) {
-        if (path == null || pendingTiles.contains(path) || failedTiles.contains(path)) return;
+        if (path == null || pendingTiles.contains(path) || isTileFailed(path)) return;
         pendingTiles.add(path);
-        executor.execute(() -> {
+        tileExecutor.execute(() -> {
             final Bitmap bmp = decodeAsset(path);
             mainHandler.post(() -> {
                 pendingTiles.remove(path);
@@ -739,15 +801,19 @@ public class NativeMapView extends View {
                     if (bmp != null) bmp.recycle();
                     return;
                 }
-                if (bmp != null) tileCache.put(path, bmp);
-                else failedTiles.add(path);
+                if (bmp != null) {
+                    failedTileRetryAfter.remove(path);
+                    tileCache.put(path, bmp);
+                } else {
+                    markTileFailed(path);
+                }
                 invalidate();
             });
         });
     }
 
     private Bitmap getTileBitmap(String path) {
-        if (path == null || failedTiles.contains(path)) return null;
+        if (path == null || isTileFailed(path)) return null;
         Bitmap bmp = tileCache.get(path);
         if (bmp != null) return bmp;
         requestTile(path);
@@ -762,7 +828,7 @@ public class NativeMapView extends View {
         String key = tileKey(level, x, y);
         String hdPath = hdTilePaths.get(key);
         if (hdPath != null) {
-            if (!failedTiles.contains(hdPath)) {
+            if (!isTileFailed(hdPath)) {
                 Bitmap hd = tileCache.get(hdPath);
                 if (hd != null) return hd;
                 requestTile(hdPath);
@@ -776,8 +842,10 @@ public class NativeMapView extends View {
         overviewRequested = true;
         final String hdPath = overviewHdAsset;
         final String basePath = overviewAsset;
-        executor.execute(() -> {
-            Bitmap bmp = hdPath != null ? decodeAsset(hdPath) : null;
+        tileExecutor.execute(() -> {
+            // Обзор используется как подложка на всех зумах: держим его компактным (2048px, ~16 МБ),
+            // чтобы не расходовать 64 МБ на @2x 4096px.
+            Bitmap bmp = hdPath != null ? decodeAsset(hdPath, 2) : null;
             if (bmp == null) bmp = decodeAsset(basePath);
             final Bitmap result = bmp;
             mainHandler.post(() -> {
@@ -813,8 +881,35 @@ public class NativeMapView extends View {
         float top = (float) (topWorld - centerY + viewportH / 2.0);
         float w = (float) (overviewWidth * scale);
         float h = (float) (overviewHeight * scale);
-        tileDst.set(left, top, left + w, top + h);
-        canvas.drawBitmap(overviewBitmap, null, tileDst, tilePaint);
+        if (w <= 0f || h <= 0f) return false;
+        // Рисуем только видимую часть обзора: на больших зумах это защищает от
+        // гигантского масштабирования битмапа (и от пустого кадра, пока грузятся тайлы).
+        float visL = Math.max(0f, left);
+        float visT = Math.max(0f, top);
+        float visR = Math.min(viewportW, left + w);
+        float visB = Math.min(viewportH, top + h);
+        if (visR <= visL || visB <= visT) return true;
+        int bw = overviewBitmap.getWidth();
+        int bh = overviewBitmap.getHeight();
+        if (bw <= 0 || bh <= 0) return false;
+        double sx0d = (visL - left) / w * bw;
+        double sx1d = (visR - left) / w * bw;
+        double sy0d = (visT - top) / h * bh;
+        double sy1d = (visB - top) / h * bh;
+        int sx0 = Math.max(0, Math.min(bw - 1, (int) Math.floor(sx0d)));
+        int sy0 = Math.max(0, Math.min(bh - 1, (int) Math.floor(sy0d)));
+        int sx1 = Math.max(sx0 + 1, Math.min(bw, (int) Math.ceil(sx1d)));
+        int sy1 = Math.max(sy0 + 1, Math.min(bh, (int) Math.ceil(sy1d)));
+        if (sx1 <= sx0 || sy1 <= sy0) return true;
+        double scaleX = (double) w / bw;
+        double scaleY = (double) h / bh;
+        tileSrc.set(sx0, sy0, sx1, sy1);
+        tileDst.set(
+                (float) (left + sx0 * scaleX),
+                (float) (top + sy0 * scaleY),
+                (float) (left + sx1 * scaleX),
+                (float) (top + sy1 * scaleY));
+        canvas.drawBitmap(overviewBitmap, tileSrc, tileDst, tilePaint);
         return true;
     }
 
@@ -832,9 +927,35 @@ public class NativeMapView extends View {
     private boolean hasRequestableTile(int level, int x, int y) {
         String key = tileKey(level, x, y);
         String hdPath = hdTilePaths.get(key);
-        if (hdPath != null && !failedTiles.contains(hdPath)) return true;
+        if (hdPath != null && !isTileFailed(hdPath)) return true;
         String path = tilePaths.get(key);
-        return path != null && !failedTiles.contains(path);
+        return path != null && !isTileFailed(path);
+    }
+
+    private int currentTargetLevel() {
+        if (zoom < 10.5f) return 10;
+        return Math.min(maxZoom, Math.max(11, Math.round(zoom)));
+    }
+
+    /**
+     * Нужен ли ещё удалённый тайл текущему виду. Устаревшие запросы (после зума/пана)
+     * пропускаются, чтобы не занимать сетевые потоки и не копить очередь.
+     */
+    private boolean isRemoteStillWanted(int level, int x, int y) {
+        if (!isRemoteEligible(level, x, y)) return false;
+        if (level != currentTargetLevel()) return false;
+        float vw = viewportW, vh = viewportH;
+        if (vw <= 0f || vh <= 0f) return true;
+        double scale = Math.pow(2.0, zoom - level);
+        double cx = lonToX(lon, level);
+        double cy = latToY(lat, level);
+        double halfW = vw / (2.0 * scale);
+        double halfH = vh / (2.0 * scale);
+        int minX = (int) Math.floor((cx - halfW) / tileSize) - 1;
+        int maxX = (int) Math.floor((cx + halfW) / tileSize) + 1;
+        int minY = (int) Math.floor((cy - halfH) / tileSize) - 1;
+        int maxY = (int) Math.floor((cy + halfH) / tileSize) + 1;
+        return x >= minX && x <= maxX && y >= minY && y <= maxY;
     }
 
     private boolean isRemoteEligible(int level, int x, int y) {
@@ -881,43 +1002,62 @@ public class NativeMapView extends View {
         if (!hasRequestableRemote(level, x, y)) return;
         pendingTiles.add(key);
         final File file = remoteTileFile(level, x, y);
-        executor.execute(() -> {
+        remoteExecutor.execute(() -> {
             Bitmap bmp = null;
+            boolean skipped = false;
             if (file.exists() && file.length() > 0) {
                 bmp = BitmapFactory.decodeFile(file.getAbsolutePath());
+                if (bmp != null) {
+                    // Продлеваем жизнь часто используемого тайла в дисковом кэше.
+                    file.setLastModified(System.currentTimeMillis());
+                } else {
+                    file.delete();
+                }
             }
             if (bmp == null) {
-                byte[] data = downloadRemoteTile(level, x, y);
-                if (data != null && data.length > 0) {
-                    try {
-                        File parent = file.getParentFile();
-                        if (parent != null) parent.mkdirs();
-                        File tmp = new File(file.getAbsolutePath() + ".part");
-                        try (FileOutputStream out = new FileOutputStream(tmp)) {
-                            out.write(data);
+                if (!isRemoteStillWanted(level, x, y)) {
+                    skipped = true;
+                } else {
+                    byte[] data = downloadRemoteTile(level, x, y);
+                    if (data != null && data.length > 0) {
+                        try {
+                            File parent = file.getParentFile();
+                            if (parent != null) parent.mkdirs();
+                            File tmp = new File(file.getAbsolutePath() + ".part");
+                            try (FileOutputStream out = new FileOutputStream(tmp)) {
+                                out.write(data);
+                            }
+                            if (!tmp.renameTo(file)) {
+                                if (file.exists()) file.delete();
+                                if (!tmp.renameTo(file)) tmp.delete();
+                            }
+                            maybeTrimRemoteTileCache();
+                        } catch (Exception ignored) {
+                            // decode from memory even if disk write failed
                         }
-                        if (!tmp.renameTo(file)) {
-                            if (file.exists()) file.delete();
-                            if (!tmp.renameTo(file)) tmp.delete();
-                        }
-                    } catch (Exception ignored) {
-                        // decode from memory even if disk write failed
+                        bmp = BitmapFactory.decodeByteArray(data, 0, data.length);
                     }
-                    bmp = BitmapFactory.decodeByteArray(data, 0, data.length);
                 }
             }
             final Bitmap result = bmp;
+            final boolean wasSkipped = skipped;
             mainHandler.post(() -> {
                 pendingTiles.remove(key);
                 if (destroyed) {
                     if (result != null) result.recycle();
                     return;
                 }
+                if (wasSkipped) {
+                    // Запрос устарел (зум/пан изменились) — не штрафуем тайл таймаутом,
+                    // просто перерисуем, чтобы актуальный вид при необходимости запросил его снова.
+                    invalidate();
+                    return;
+                }
                 if (result != null) {
                     remoteRetryAfter.remove(key);
                     tileCache.put(key, result);
                 } else {
-                    long delay = 15000L;
+                    long delay = REMOTE_TILE_FAILURE_RETRY_MS;
                     remoteRetryAfter.put(key, System.currentTimeMillis() + delay);
                     mainHandler.postDelayed(() -> {
                         if (!destroyed) invalidate();
@@ -928,8 +1068,47 @@ public class NativeMapView extends View {
         });
     }
 
+    private void maybeTrimRemoteTileCache() {
+        synchronized (remoteTileCacheLock) {
+            if (--remoteTileWritesUntilTrim > 0) return;
+            remoteTileWritesUntilTrim = REMOTE_TILE_TRIM_INTERVAL;
+            File base = remoteTileDir;
+            if (base == null || !base.isDirectory()) return;
+            List<File> files = new ArrayList<>();
+            collectRemoteTileFiles(base, files);
+            int count = files.size();
+            long totalBytes = 0L;
+            for (File f : files) totalBytes += f.length();
+            if (count <= REMOTE_TILE_CACHE_MAX_FILES && totalBytes <= REMOTE_TILE_CACHE_MAX_BYTES) return;
+            files.sort((a, b) -> Long.compare(a.lastModified(), b.lastModified()));
+            for (File f : files) {
+                if (count <= REMOTE_TILE_CACHE_MAX_FILES && totalBytes <= REMOTE_TILE_CACHE_MAX_BYTES) break;
+                long len = f.length();
+                if (f.delete()) {
+                    count--;
+                    totalBytes -= len;
+                }
+            }
+        }
+    }
+
+    private void collectRemoteTileFiles(File dir, List<File> out) {
+        File[] children = dir.listFiles();
+        if (children == null) return;
+        for (File child : children) {
+            if (child.isDirectory()) {
+                collectRemoteTileFiles(child, out);
+            } else if (child.getName().endsWith(".png")) {
+                out.add(child);
+            }
+        }
+    }
+
     private byte[] downloadRemoteTile(int level, int x, int y) {
         if (!remoteTilesEnabled || remoteTileUrlTemplate.isEmpty()) return null;
+        // Проверку сети намеренно не делаем: ConnectivityManager/navigator.onLine
+        // часто ошибочно сообщают «нет сети» (VPN, Private DNS, captive portal),
+        // а реальная попытка запроса с таймаутами надёжнее. Ошибка просто вернёт null.
         HttpURLConnection conn = null;
         try {
             String urlStr = remoteTileUrlTemplate
@@ -938,8 +1117,8 @@ public class NativeMapView extends View {
                     .replace("{y}", String.valueOf(y));
             URL url = new URL(urlStr);
             conn = (HttpURLConnection) url.openConnection();
-            conn.setConnectTimeout(8000);
-            conn.setReadTimeout(10000);
+            conn.setConnectTimeout(6000);
+            conn.setReadTimeout(8000);
             conn.setInstanceFollowRedirects(true);
             conn.setRequestProperty("User-Agent", "GaiHelper/1.0 (Android; offline map tile cache)");
             conn.setRequestProperty("Accept", "image/png,image/*;q=0.8,*/*;q=0.5");
@@ -998,7 +1177,8 @@ public class NativeMapView extends View {
                     int ax = x >> delta;
                     int ay = y >> delta;
                     String key = tileKey(level, ax, ay);
-                    boolean bundled = tilePaths.containsKey(key) || hdTilePaths.containsKey(key);
+                    boolean bundledDefined = tilePaths.containsKey(key) || hdTilePaths.containsKey(key);
+                    boolean bundled = bundledDefined && !isBundledUnavailable(level, ax, ay);
                     boolean remote = !bundled && isRemoteEligible(level, ax, ay);
                     if (!bundled && !remote) continue;
                     if (bundled) {
@@ -1045,18 +1225,14 @@ public class NativeMapView extends View {
 
     private void drawMap(Canvas canvas) {
         if (!hasCoverage) return;
+        // Обзор всегда рисуем как подложку: пока грузятся/не загрузились тайлы
+        // нужного зума, пользователь видит карту, а не пустой фон.
+        boolean overviewDrawn = drawOverview(canvas);
         if (zoom < 9f) {
-            boolean drawn = drawOverview(canvas);
-            if (!drawn) drawBestTiles(canvas, 10);
+            if (!overviewDrawn) drawBestTiles(canvas, 10);
             return;
         }
-        int targetLevel;
-        if (zoom < 10.5f) {
-            targetLevel = 10;
-        } else {
-            targetLevel = Math.min(maxZoom, Math.max(11, Math.round(zoom)));
-        }
-        drawBestTiles(canvas, targetLevel);
+        drawBestTiles(canvas, currentTargetLevel());
     }
 
     private boolean isMarkerOnScreen() {
@@ -1477,7 +1653,8 @@ public class NativeMapView extends View {
     public void destroy() {
         destroyed = true;
         cancelAnimations();
-        executor.shutdownNow();
+        tileExecutor.shutdownNow();
+        remoteExecutor.shutdownNow();
         mainHandler.removeCallbacksAndMessages(null);
         tileCache.evictAll();
         if (overviewBitmap != null) {
@@ -1489,5 +1666,6 @@ public class NativeMapView extends View {
         tileSets.clear();
         levelBounds.clear();
         remoteRetryAfter.clear();
+        failedTileRetryAfter.clear();
     }
 }
