@@ -336,6 +336,26 @@
       "openAnyway": "{msg} Проверка всё равно откроется на nsis.ru.{offlineNote}"
     }
   },
+  "appOverrides": {
+    "policy.infoHtml": "Официальный оператор проверки — АО «НСИС».",
+    "map.geo.mapAria": "Карта: ХМАО-Югра, Сургут и окрестности. Перетаскивайте карту пальцем, масштаб — кнопками или щипком.",
+    "map.geo.credit": "Карта: OpenFreeMap (офлайн) • © OpenStreetMap contributors (ODbL 1.0)",
+    "map.geo.kmMetaInitial": "Локальная база OSM (офлайн)",
+    "map.geo.helpMapTextHtml": "GPS-координаты обновляются автоматически при запуске и возврате в приложение, а также по кнопке обновления. Карту можно перетаскивать пальцем, масштаб — кнопками «+ / −» или щипком. Карта полностью офлайн: Сургут и окрестности (до 250 км), детальные тайлы — до z17.",
+    "map.geo.helpKmTextHtml": "Километр определяется по ближайшим км-столбам и расчётным км-привязкам в офлайн-базе OpenStreetMap (Сургут +250 км). Если рядом есть вторая привязка на той же дороге, километр интерполируется — показывается оценка и погрешность. Без сети остаются координаты и карта.",
+    "map.geo.geoMessages.errors.denied": "Доступ к геолокации запрещён — разрешите его в настройках приложения",
+    "map.geo.geoMessages.errors.notSupported": "Устройство не поддерживает определение местоположения",
+    "map.geo.geoMessages.refiningMeta": "Уточнение GPS: точность ±{acc} м, цель ≤ {target} м — ждём более точный фикс…",
+    "map.geo.geoMessages.updateStartMeta": "Определение местоположения — разрешите доступ, если появится запрос",
+    "map.geo.km.sources.localDerived": "локальная база OSM (офлайн), расчётная км-привязка",
+    "map.geo.km.templates.milestoneLabelOnlyMeta": "На км-столбе не указан номер • {label}{typeNote} • {gpsNote} • {sourceNote}",
+    "map.geo.km.templates.milestoneNoDataMeta": "У ближайшего км-столба нет номера км и автодороги • {gpsNote} • {sourceNote}",
+    "map.geo.km.templates.noneMeta": "Рядом нет км-столбов, расчётных привязок и подходящих автодорог • {gpsNote}",
+    "map.geo.km.templates.loadingLocalMeta": "Поиск в локальной базе OSM…",
+    "map.geo.km.templates.loadingOverpassMeta": "Уточнение по данным OpenStreetMap…",
+    "map.geo.km.templates.offlineErrorMeta": "В локальной базе OSM нет км-столбов и подходящих автодорог рядом с точкой, сети нет. Показаны координаты и офлайн-карта • {lowAcc}GPS ±{acc} м",
+    "map.geo.km.templates.onlineErrorMeta": "В локальной базе совпадений нет, связи с OpenStreetMap нет — показаны только координаты и карта • {lowAcc}GPS ±{acc} м"
+  },
   "orders": {
     "title": "Приказы МВД",
     "badge": "Приказ № 264 • ред. от 09.10.2026",

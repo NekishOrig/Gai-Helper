@@ -885,9 +885,22 @@
             )).join('');
         }
 
+        function isNativeApp() {
+            const cap = window.Capacitor;
+            return !!(cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform());
+        }
+
         function getContent(path, fallback = '') {
+            const key = String(path || '');
+            // В нативном приложении (APK/iOS) показываем сокращённые тексты,
+            // в веб-версии остаются полные пояснения из content.json (памятка).
+            const overrides = state.content && state.content.appOverrides;
+            if (overrides && isNativeApp() && Object.prototype.hasOwnProperty.call(overrides, key)) {
+                const overridden = overrides[key];
+                return overridden == null ? fallback : overridden;
+            }
             let cur = state.content;
-            for (const part of String(path || '').split('.')) {
+            for (const part of key.split('.')) {
                 if (cur == null) break;
                 cur = cur[part];
             }
