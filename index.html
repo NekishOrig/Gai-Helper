@@ -895,7 +895,8 @@
             // В нативном приложении (APK/iOS) показываем сокращённые тексты,
             // в веб-версии остаются полные пояснения из content.json (памятка).
             const overrides = state.content && state.content.appOverrides;
-            if (overrides && isNativeApp() && Object.prototype.hasOwnProperty.call(overrides, key)) {
+            const native = !!(overrides && isNativeApp());
+            if (native && Object.prototype.hasOwnProperty.call(overrides, key)) {
                 const overridden = overrides[key];
                 return overridden == null ? fallback : overridden;
             }
@@ -903,6 +904,25 @@
             for (const part of key.split('.')) {
                 if (cur == null) break;
                 cur = cur[part];
+            }
+            // Для объектов (map.km, map.km.templates, map.geoMessages и т.п.)
+            // накладываем вложенные нативные переопределения по префиксу пути.
+            if (native && cur && typeof cur === 'object' && !Array.isArray(cur)) {
+                const prefix = key ? key + '.' : '';
+                const related = Object.keys(overrides).filter(k => k.startsWith(prefix));
+                if (related.length) {
+                    cur = JSON.parse(JSON.stringify(cur));
+                    for (const ok of related) {
+                        const parts = ok.slice(prefix.length).split('.');
+                        let target = cur;
+                        for (let i = 0; i < parts.length - 1; i++) {
+                            const seg = parts[i];
+                            if (!target[seg] || typeof target[seg] !== 'object') target[seg] = {};
+                            target = target[seg];
+                        }
+                        target[parts[parts.length - 1]] = overrides[ok];
+                    }
+                }
             }
             return cur == null ? fallback : cur;
         }
