@@ -1,0 +1,88 @@
+apply plugin: 'com.android.application'
+
+// Release-подпись задаётся снаружи: через переменные окружения или Gradle properties
+// (-PRELEASE_KEYSTORE_PATH=... или запись в ~/.gradle/gradle.properties / local.properties).
+// Пароли и путь к keystore НЕ должны попадать в репозиторий (см. .gitignore).
+// TODO: для публикации в Google Play создать keystore, добавить его в безопасное место
+// и передать RELEASE_KEYSTORE_PATH, RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS,
+// RELEASE_KEY_PASSWORD через env/CI secrets перед сборкой release/AAB.
+def releaseKeystorePath = findProperty('RELEASE_KEYSTORE_PATH') ?: System.getenv('RELEASE_KEYSTORE_PATH')
+def releaseKeystorePassword = findProperty('RELEASE_KEYSTORE_PASSWORD') ?: System.getenv('RELEASE_KEYSTORE_PASSWORD')
+def releaseKeyAlias = findProperty('RELEASE_KEY_ALIAS') ?: System.getenv('RELEASE_KEY_ALIAS')
+def releaseKeyPassword = findProperty('RELEASE_KEY_PASSWORD') ?: System.getenv('RELEASE_KEY_PASSWORD')
+def hasReleaseSigning = releaseKeystorePath && releaseKeystorePassword && releaseKeyAlias && releaseKeyPassword
+
+// Версия задаётся в android/gradle.properties (APP_VERSION_CODE / APP_VERSION_NAME)
+// и может быть переопределена через -PAPP_VERSION_CODE=... -PAPP_VERSION_NAME=...
+def appVersionCode = (findProperty('APP_VERSION_CODE') ?: '1').toString().toInteger()
+def appVersionName = (findProperty('APP_VERSION_NAME') ?: '1.0').toString()
+
+android {
+    namespace = "com.gai.app"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.gai.app"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        // Версию увеличивайте парой: versionCode (целое, строго растёт с каждым релизом)
+        // и versionName (человекочитаемая, например 1.0.1).
+        versionCode appVersionCode
+        versionName appVersionName
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(releaseKeystorePath)
+                storePassword releaseKeystorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Если параметры подписи не заданы — release остаётся без подписи (как и раньше),
+            // отладочная сборка (assembleDebug) при этом не затрагивается.
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

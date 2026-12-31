@@ -1,0 +1,41 @@
+{
+  "name": "gai-helper",
+  "version": "1.0.0",
+  "description": "Памятка сотрудника ГАИ: справочник по нарушениям ПДД (КоАП РФ, УК РФ), ФЗ «О полиции», приказу МВД России № 264, офлайн-карта и помощник проверки полиса ОСАГО.",
+  "main": "www/index.html",
+  "scripts": {
+    "validate:data": "node scripts/validate_data.js",
+    "data:versions": "node scripts/update_data_versions.js",
+    "validate:store": "node scripts/validate_store.js",
+    "serve": "node scripts/serve.js",
+    "test": "node scripts/validate_data.js && node scripts/validate_store.js",
+    "assets:generate": "python scripts/generate_app_icons.py",
+    "android:sync": "node scripts/android_build.js sync",
+    "android:info": "node scripts/android_build.js info",
+    "android:debug": "node scripts/android_build.js debug",
+    "android:release": "node scripts/android_build.js release",
+    "android:bundle": "node scripts/android_build.js bundle",
+    "android:open": "node scripts/android_build.js open",
+    "ios:sync": "node node_modules/@capacitor/cli/bin/capacitor sync ios",
+    "ios:open": "node node_modules/@capacitor/cli/bin/capacitor open ios",
+    "build:offline": "node scripts/build_offline.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NekishOrig/Gai-Helper.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/NekishOrig/Gai-Helper/issues"
+  },
+  "homepage": "https://github.com/NekishOrig/Gai-Helper#readme",
+  "dependencies": {
+    "@capacitor/android": "^8.6.0",
+    "@capacitor/cli": "^8.6.0",
+    "@capacitor/core": "^8.6.0",
+    "@capacitor/ios": "^8.6.0"
+  }
+}

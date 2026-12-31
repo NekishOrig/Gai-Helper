@@ -1,0 +1,704 @@
+#!/usr/bin/env node
+'use strict';
+
+/**
+ * Валидатор данных приложения «Gai Helper».
+ *
+ * Проверяет JSON-синтаксис, базовую схему, уникальность идентификаторов,
+ * обязательные поля, пустые фабулы/санкции, согласованность maxFine и ссылок pdd,
+ * отсутствие устаревшего поля fabula (используется fabulas), метаданные fz.json
+ * для:
+ *   - www/data/pdd.json
+ *   - www/data/fz.json
+ *   - www/data/orders.json
+ *   - www/data/road_offline.json
+ * а также секцию updates в www/data/content.json и актуальность
+ * www/data/versions.json (хеши/размеры всех файлов данных).
+ *
+ * Запуск:
+ *   node scripts/validate_data.js
+ *   npm run validate:data
+ *
+ * Код возврата: 0 — ошибок нет (предупреждения допустимы), 1 — есть ошибки.
+ */
+
+const fs = require('fs');
+const path = require('path');
+const { checkVersions, VERSIONS_FILE } = require('./update_data_versions');
+
+const ROOT = path.join(__dirname, '..');
+const DATA_DIR = path.join(ROOT, 'www', 'data');
+
+const errors = [];
+const warnings = [];
+
+function fail(file, message) {
+  errors.push(`${file}: ${message}`);
+}
+
+function warn(file, message) {
+  warnings.push(`${file}: ${message}`);
+}
+
+function isObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isNonEmptyString(value) {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function isFiniteNumber(value) {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isHttpUrl(value) {
+  if (!isNonEmptyString(value)) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function readJson(fileName) {
+  const filePath = path.join(DATA_DIR, fileName);
+  let raw;
+  try {
+    raw = fs.readFileSync(filePath, 'utf8');
+  } catch (err) {
+    fail(fileName, `не удалось прочитать файл: ${err.message}`);
+    return null;
+  }
+  try {
+    return JSON.parse(raw.replace(/^\uFEFF/, ''));
+  } catch (err) {
+    fail(fileName, `невалидный JSON: ${err.message}`);
+    return null;
+  }
+}
+
+function checkRequiredStrings(file, obj, fields, context) {
+  for (const field of fields) {
+    if (!isNonEmptyString(obj[field])) {
+      fail(file, `${context}: поле "${field}" должно быть непустой строкой`);
+    }
+  }
+}
+
+function checkUniqueIds(file, items, key = 'id') {
+  const seen = new Map();
+  for (let i = 0; i < items.length; i++) {
+    const value = items[i] && items[i][key];
+    if (value === undefined || value === null || value === '') continue;
+    const id = String(value);
+    if (seen.has(id)) {
+      fail(file, `дублирующийся ${key} "${id}" (позиции ${seen.get(id) + 1} и ${i + 1})`);
+    } else {
+      seen.set(id, i);
+    }
+  }
+}
+
+function checkMetaCount(file, meta, actual, field = 'count') {
+  if (!isObject(meta)) return;
+  if (meta[field] !== undefined && meta[field] !== actual) {
+    fail(file, `meta.${field}=${JSON.stringify(meta[field])} не совпадает с фактическим количеством ${actual}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// pdd.json
+// ---------------------------------------------------------------------------
+function validatePdd() {
+  const file = 'pdd.json';
+  const data = readJson(file);
+  if (!data) return null;
+
+  if (!isObject(data)) {
+    fail(file, 'корень должен быть объектом');
+    return null;
+  }
+  if (!isObject(data.meta)) fail(file, 'отсутствует объект meta');
+  if (!Array.isArray(data.items) || data.items.length === 0) {
+    fail(file, 'items должен быть непустым массивом');
+    return null;
+  }
+
+  const required = [
+    'id', 'label', 'law', 'group', 'title', 'desc', 'pdd',
+    'sourceUrl', 'sanctions', 'tags', 'maxFine', 'fabulas'
+  ];
+
+  data.items.forEach((item, index) => {
+    const ctx = `items[${index}]${item && item.id ? ` (id=${item.id})` : ''}`;
+    if (!isObject(item)) {
+      fail(file, `${ctx}: элемент должен быть объектом`);
+      return;
+    }
+
+    for (const field of required) {
+      if (item[field] === undefined || item[field] === null) {
+        fail(file, `${ctx}: отсутствует обязательное поле "${field}"`);
+      }
+    }
+
+    checkRequiredStrings(file, item, [
+      'id', 'label', 'law', 'group', 'title', 'desc', 'pdd'
+    ], ctx);
+
+    if (Object.prototype.hasOwnProperty.call(item, 'fabula')) {
+      fail(file, `${ctx}: устаревшее поле "fabula" запрещено — фабулы хранятся только в "fabulas"`);
+    }
+
+    if (isNonEmptyString(item.pdd)) {
+      const hasKnownRef = /(ПДД|п\.\s*\d|Основные положения|ФЗ|КоАП|УК\s*РФ|ГОСТ|Приказ|ст\.\s*\d)/i.test(item.pdd);
+      if (!hasKnownRef) {
+        fail(file, `${ctx}: поле "pdd" не содержит распознаваемой ссылки на норму (ПДД / п. … / ФЗ / КоАП / УК / ГОСТ)`);
+      }
+      if (/TODO|TBD|заполнить|\?\?\?/i.test(item.pdd)) {
+        fail(file, `${ctx}: поле "pdd" содержит заглушку`);
+      }
+    }
+
+    if (!isHttpUrl(item.sourceUrl)) {
+      fail(file, `${ctx}: sourceUrl должен быть корректным http(s)-URL`);
+    }
+
+    if (!Array.isArray(item.tags) || item.tags.length === 0
+      || item.tags.some(tag => !isNonEmptyString(tag))) {
+      fail(file, `${ctx}: tags должен быть непустым массивом непустых строк`);
+    }
+
+    // Санкции
+    if (!Array.isArray(item.sanctions) || item.sanctions.length === 0) {
+      fail(file, `${ctx}: sanctions должен быть непустым массивом`);
+    } else {
+      let maxSanctionFine = 0;
+      item.sanctions.forEach((sanction, sIndex) => {
+        const sCtx = `${ctx}.sanctions[${sIndex}]`;
+        if (!isObject(sanction)) {
+          fail(file, `${sCtx}: санкция должна быть объектом`);
+          return;
+        }
+        if (!isNonEmptyString(sanction.text)) {
+          fail(file, `${sCtx}: пустой текст санкции (text)`);
+        }
+        if (sanction.part !== undefined && !isNonEmptyString(sanction.part)) {
+          fail(file, `${sCtx}: поле part должно быть непустой строкой`);
+        }
+        if (sanction.fineMin !== undefined) {
+          if (!isFiniteNumber(sanction.fineMin) || sanction.fineMin < 0) {
+            fail(file, `${sCtx}: fineMin должен быть неотрицательным числом`);
+          }
+        }
+        if (sanction.fineMax !== undefined) {
+          if (!isFiniteNumber(sanction.fineMax) || sanction.fineMax < 0) {
+            fail(file, `${sCtx}: fineMax должен быть неотрицательным числом`);
+          } else {
+            maxSanctionFine = Math.max(maxSanctionFine, sanction.fineMax);
+          }
+        }
+        if (isFiniteNumber(sanction.fineMin) && isFiniteNumber(sanction.fineMax)
+          && sanction.fineMax < sanction.fineMin) {
+          fail(file, `${sCtx}: fineMax (${sanction.fineMax}) меньше fineMin (${sanction.fineMin})`);
+        }
+      });
+
+      if (!isFiniteNumber(item.maxFine) || item.maxFine < 0) {
+        fail(file, `${ctx}: maxFine должен быть неотрицательным числом`);
+      } else if (item.maxFine < maxSanctionFine) {
+        fail(file, `${ctx}: maxFine (${item.maxFine}) меньше максимального fineMax санкций (${maxSanctionFine})`);
+      }
+    }
+
+    // Фабулы по частям
+    if (!Array.isArray(item.fabulas) || item.fabulas.length === 0) {
+      fail(file, `${ctx}: fabulas должен быть непустым массивом`);
+    } else {
+      const seenParts = new Set();
+      item.fabulas.forEach((fabula, fIndex) => {
+        const fCtx = `${ctx}.fabulas[${fIndex}]`;
+        if (typeof fabula === 'string') {
+          if (!isNonEmptyString(fabula)) fail(file, `${fCtx}: пустая фабула`);
+          return;
+        }
+        if (!isObject(fabula)) {
+          fail(file, `${fCtx}: фабула должна быть объектом или строкой`);
+          return;
+        }
+        if (!isNonEmptyString(fabula.part)) {
+          fail(file, `${fCtx}: отсутствует/пустое поле part`);
+        } else {
+          const partKey = fabula.part.trim().toLowerCase();
+          if (seenParts.has(partKey)) {
+            fail(file, `${fCtx}: дублируется часть "${fabula.part.trim()}" в fabulas`);
+          }
+          seenParts.add(partKey);
+        }
+        if (!isNonEmptyString(fabula.fabula)) {
+          fail(file, `${fCtx}: отсутствует/пустая фабула (fabula)`);
+        }
+      });
+    }
+  });
+
+  checkUniqueIds(file, data.items, 'id');
+  checkMetaCount(file, data.meta, data.items.length);
+  return { count: data.items.length };
+}
+
+// ---------------------------------------------------------------------------
+// fz.json
+// ---------------------------------------------------------------------------
+function validateFz() {
+  const file = 'fz.json';
+  const data = readJson(file);
+  if (!data) return null;
+
+  if (!isObject(data)) {
+    fail(file, 'корень должен быть объектом');
+    return null;
+  }
+  if (!isObject(data.meta)) {
+    fail(file, 'отсутствует объект meta');
+  } else {
+    checkRequiredStrings(file, data.meta, ['title', 'subtitle', 'source', 'sourceUrl'], 'meta');
+    if (data.meta.sourceUrl && !isHttpUrl(data.meta.sourceUrl)) {
+      fail(file, 'meta.sourceUrl должен быть корректным http(s)-URL');
+    }
+  }
+  if (!Array.isArray(data.items) || data.items.length === 0) {
+    fail(file, 'items должен быть непустым массивом');
+    return null;
+  }
+
+  const required = [
+    'id', 'number', 'title', 'dateInfo', 'sourceUrl', 'desc',
+    'fullText', 'category', 'tags', 'sanctions'
+  ];
+
+  data.items.forEach((item, index) => {
+    const ctx = `items[${index}]${item && item.id ? ` (id=${item.id})` : ''}`;
+    if (!isObject(item)) {
+      fail(file, `${ctx}: элемент должен быть объектом`);
+      return;
+    }
+
+    for (const field of required) {
+      if (item[field] === undefined || item[field] === null) {
+        fail(file, `${ctx}: отсутствует обязательное поле "${field}"`);
+      }
+    }
+
+    checkRequiredStrings(file, item, [
+      'id', 'title', 'dateInfo', 'desc', 'fullText', 'category'
+    ], ctx);
+
+    if (!isFiniteNumber(item.number) || item.number <= 0) {
+      fail(file, `${ctx}: number должен быть положительным числом`);
+    }
+    if (!isHttpUrl(item.sourceUrl)) {
+      fail(file, `${ctx}: sourceUrl должен быть корректным http(s)-URL`);
+    }
+
+    if (!Array.isArray(item.tags) || item.tags.length === 0
+      || item.tags.some(tag => !isNonEmptyString(tag))) {
+      fail(file, `${ctx}: tags должен быть непустым массивом непустых строк`);
+    }
+
+    if (!Array.isArray(item.sanctions) || item.sanctions.length === 0) {
+      fail(file, `${ctx}: sanctions должен быть непустым массивом`);
+    } else {
+      item.sanctions.forEach((sanction, sIndex) => {
+        const sCtx = `${ctx}.sanctions[${sIndex}]`;
+        if (!isObject(sanction)) {
+          fail(file, `${sCtx}: элемент должен быть объектом`);
+          return;
+        }
+        if (!isNonEmptyString(sanction.text)) {
+          fail(file, `${sCtx}: пустой текст санкции (text)`);
+        }
+        if (sanction.label !== undefined && !isNonEmptyString(sanction.label)) {
+          fail(file, `${sCtx}: поле label должно быть непустой строкой`);
+        }
+      });
+    }
+  });
+
+  checkUniqueIds(file, data.items, 'id');
+  checkUniqueIds(file, data.items, 'number');
+  checkMetaCount(file, data.meta, data.items.length);
+  return { count: data.items.length };
+}
+
+// ---------------------------------------------------------------------------
+// orders.json
+// ---------------------------------------------------------------------------
+function validateOrders() {
+  const file = 'orders.json';
+  const data = readJson(file);
+  if (!data) return null;
+
+  if (!isObject(data)) {
+    fail(file, 'корень должен быть объектом');
+    return null;
+  }
+  if (!isObject(data.meta)) fail(file, 'отсутствует объект meta');
+  if (!isObject(data.order)) fail(file, 'отсутствует объект order');
+  if (!Array.isArray(data.chapters) || data.chapters.length === 0) {
+    fail(file, 'chapters должен быть непустым массивом');
+  }
+  if (!Array.isArray(data.appendices)) {
+    fail(file, 'appendices должен быть массивом');
+  }
+
+  if (isObject(data.meta)) {
+    checkRequiredStrings(file, data.meta, ['title', 'sourceUrl'], 'meta');
+    if (data.meta.sourceUrl && !isHttpUrl(data.meta.sourceUrl)) {
+      fail(file, 'meta.sourceUrl должен быть корректным http(s)-URL');
+    }
+  }
+
+  if (isObject(data.order)) {
+    if (!isNonEmptyString(data.order.title)) {
+      fail(file, 'order.title должен быть непустой строкой');
+    }
+    if (!isHttpUrl(data.order.url)) {
+      fail(file, 'order.url должен быть корректным http(s)-URL');
+    }
+    if (!Array.isArray(data.order.paragraphs) || data.order.paragraphs.length === 0) {
+      fail(file, 'order.paragraphs должен быть непустым массивом');
+    } else {
+      data.order.paragraphs.forEach((p, i) => {
+        if (!isNonEmptyString(p)) fail(file, `order.paragraphs[${i}]: пустой абзац`);
+      });
+    }
+    if (data.order.footnotes !== undefined) {
+      if (!Array.isArray(data.order.footnotes)) {
+        fail(file, 'order.footnotes должен быть массивом');
+      } else {
+        data.order.footnotes.forEach((t, i) => {
+          if (!isNonEmptyString(t)) fail(file, `order.footnotes[${i}]: пустая сноска`);
+        });
+      }
+    }
+  }
+
+  if (Array.isArray(data.chapters)) {
+    data.chapters.forEach((chapter, index) => {
+      const ctx = `chapters[${index}]${chapter && chapter.id ? ` (id=${chapter.id})` : ''}`;
+      if (!isObject(chapter)) {
+        fail(file, `${ctx}: глава должна быть объектом`);
+        return;
+      }
+      checkRequiredStrings(file, chapter, ['id', 'number', 'title', 'name', 'url'], ctx);
+      if (chapter.url && !isHttpUrl(chapter.url)) {
+        fail(file, `${ctx}: url должен быть корректным http(s)-URL`);
+      }
+      if (!Array.isArray(chapter.paragraphs) || chapter.paragraphs.length === 0) {
+        fail(file, `${ctx}: paragraphs должен быть непустым массивом`);
+      } else {
+        chapter.paragraphs.forEach((p, i) => {
+          if (!isNonEmptyString(p)) fail(file, `${ctx}.paragraphs[${i}]: пустой абзац`);
+        });
+      }
+      if (chapter.footnotes !== undefined) {
+        if (!Array.isArray(chapter.footnotes)) {
+          fail(file, `${ctx}: footnotes должен быть массивом`);
+        } else {
+          chapter.footnotes.forEach((t, i) => {
+            if (!isNonEmptyString(t)) fail(file, `${ctx}.footnotes[${i}]: пустая сноска`);
+          });
+        }
+      }
+    });
+    checkUniqueIds(file, data.chapters, 'id');
+    checkUniqueIds(file, data.chapters, 'number');
+    if (isObject(data.meta) && data.meta.chaptersCount !== undefined
+      && data.meta.chaptersCount !== data.chapters.length) {
+      fail(file, `meta.chaptersCount=${data.meta.chaptersCount} не совпадает с количеством глав ${data.chapters.length}`);
+    }
+  }
+
+  if (Array.isArray(data.appendices)) {
+    data.appendices.forEach((appendix, index) => {
+      const ctx = `appendices[${index}]`;
+      if (!isObject(appendix)) {
+        fail(file, `${ctx}: приложение должно быть объектом`);
+        return;
+      }
+      const numberIsValid = (Number.isInteger(appendix.number) && appendix.number > 0)
+        || (isNonEmptyString(appendix.number) && /^\d+$/.test(appendix.number.trim()));
+      if (!numberIsValid) {
+        fail(file, `${ctx}: number должен быть положительным целым числом или его строковым представлением`);
+      }
+      if (!isNonEmptyString(appendix.title)) {
+        fail(file, `${ctx}: title должен быть непустой строкой`);
+      }
+      if (!isHttpUrl(appendix.url)) {
+        fail(file, `${ctx}: url должен быть корректным http(s)-URL`);
+      }
+    });
+    checkUniqueIds(file, data.appendices, 'number');
+  }
+
+  if (Array.isArray(data.chapters) && Array.isArray(data.appendices)) {
+    return { count: data.chapters.length, appendices: data.appendices.length };
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// road_offline.json
+// ---------------------------------------------------------------------------
+function validateRoadOffline() {
+  const file = 'road_offline.json';
+  const data = readJson(file);
+  if (!data) return null;
+
+  if (!isObject(data)) {
+    fail(file, 'корень должен быть объектом');
+    return null;
+  }
+
+  if (!isObject(data.meta)) {
+    fail(file, 'отсутствует объект meta');
+  } else {
+    checkRequiredStrings(file, data.meta, ['id', 'title', 'source', 'source_url', 'license'], 'meta');
+    if (data.meta.bbox !== undefined) {
+      const b = data.meta.bbox;
+      if (!isObject(b)) {
+        fail(file, 'meta.bbox должен быть объектом');
+      } else {
+        for (const key of ['south', 'west', 'north', 'east']) {
+          if (!isFiniteNumber(b[key])) fail(file, `meta.bbox.${key} должен быть числом`);
+        }
+        if (isFiniteNumber(b.south) && isFiniteNumber(b.north) && b.south >= b.north) {
+          fail(file, 'meta.bbox.south должен быть меньше meta.bbox.north');
+        }
+        if (isFiniteNumber(b.west) && isFiniteNumber(b.east) && b.west >= b.east) {
+          fail(file, 'meta.bbox.west должен быть меньше meta.bbox.east');
+        }
+      }
+    }
+  }
+
+  const dictionaries = ['refs', 'names', 'highways'];
+  for (const key of dictionaries) {
+    if (!Array.isArray(data[key])) {
+      fail(file, `${key} должен быть массивом`);
+      continue;
+    }
+    data[key].forEach((value, i) => {
+      if (!isNonEmptyString(value)) fail(file, `${key}[${i}]: ожидается непустая строка`);
+    });
+    const seen = new Set();
+    data[key].forEach((value, i) => {
+      if (seen.has(value)) fail(file, `${key}[${i}]: дублирующееся значение "${value}"`);
+      seen.add(value);
+    });
+  }
+
+  const refsLen = Array.isArray(data.refs) ? data.refs.length : 0;
+  const namesLen = Array.isArray(data.names) ? data.names.length : 0;
+  const highwaysLen = Array.isArray(data.highways) ? data.highways.length : 0;
+
+  if (!Array.isArray(data.milestones)) {
+    fail(file, 'milestones должен быть массивом');
+  } else {
+    data.milestones.forEach((ms, i) => {
+      const ctx = `milestones[${i}]`;
+      if (!Array.isArray(ms) || ms.length !== 5) {
+        fail(file, `${ctx}: ожидается массив [lat, lon, km|null, refId, roadNameId]`);
+        return;
+      }
+      const [lat, lon, km, refId, nameId] = ms;
+      if (!isFiniteNumber(lat) || lat < -90 || lat > 90) {
+        fail(file, `${ctx}: некорректная широта ${JSON.stringify(lat)}`);
+      }
+      if (!isFiniteNumber(lon) || lon < -180 || lon > 180) {
+        fail(file, `${ctx}: некорректная долгота ${JSON.stringify(lon)}`);
+      }
+      if (km !== null && !isFiniteNumber(km)) {
+        fail(file, `${ctx}: km должен быть числом или null`);
+      }
+      if (!Number.isInteger(refId) || refId < -1 || refId >= refsLen) {
+        fail(file, `${ctx}: refId=${JSON.stringify(refId)} вне диапазона [-1, ${refsLen - 1}]`);
+      }
+      if (!Number.isInteger(nameId) || nameId < -1 || nameId >= namesLen) {
+        fail(file, `${ctx}: roadNameId=${JSON.stringify(nameId)} вне диапазона [-1, ${namesLen - 1}]`);
+      }
+    });
+  }
+
+  let roadPoints = 0;
+  let singlePointRoads = 0;
+  if (!Array.isArray(data.roads)) {
+    fail(file, 'roads должен быть массивом');
+  } else {
+    data.roads.forEach((road, i) => {
+      const ctx = `roads[${i}]`;
+      if (!Array.isArray(road) || road.length !== 4) {
+        fail(file, `${ctx}: ожидается массив [refId, nameId, highwayId, coords]`);
+        return;
+      }
+      const [refId, nameId, highwayId, coords] = road;
+      if (!Number.isInteger(refId) || refId < -1 || refId >= refsLen) {
+        fail(file, `${ctx}: refId=${JSON.stringify(refId)} вне диапазона [-1, ${refsLen - 1}]`);
+      }
+      if (!Number.isInteger(nameId) || nameId < -1 || nameId >= namesLen) {
+        fail(file, `${ctx}: nameId=${JSON.stringify(nameId)} вне диапазона [-1, ${namesLen - 1}]`);
+      }
+      if (!Number.isInteger(highwayId) || highwayId < 0 || highwayId >= highwaysLen) {
+        fail(file, `${ctx}: highwayId=${JSON.stringify(highwayId)} вне диапазона [0, ${highwaysLen - 1}]`);
+      }
+      if (!Array.isArray(coords) || coords.length < 2 || coords.length % 2 !== 0) {
+        fail(file, `${ctx}: coords должен быть массивом пар [lat, lon, ...] чётной длины >= 2`);
+        return;
+      }
+      if (coords.length < 4) {
+        singlePointRoads++;
+        warn(file, `${ctx}: дорога содержит только одну точку (coords.length=2)`);
+      }
+      roadPoints += coords.length / 2;
+      for (let p = 0; p < coords.length; p += 2) {
+        const lat = coords[p];
+        const lon = coords[p + 1];
+        if (!isFiniteNumber(lat) || lat < -90 || lat > 90) {
+          fail(file, `${ctx}: coords[${p}] — некорректная широта ${JSON.stringify(lat)}`);
+        }
+        if (!isFiniteNumber(lon) || lon < -180 || lon > 180) {
+          fail(file, `${ctx}: coords[${p + 1}] — некорректная долгота ${JSON.stringify(lon)}`);
+        }
+      }
+    });
+  }
+
+  if (isObject(data.meta) && isObject(data.meta.counts)) {
+    const counts = data.meta.counts;
+    if (Array.isArray(data.milestones) && counts.milestones !== undefined
+      && counts.milestones !== data.milestones.length) {
+      fail(file, `meta.counts.milestones=${counts.milestones} не совпадает с фактическим ${data.milestones.length}`);
+    }
+    if (Array.isArray(data.roads) && counts.roads !== undefined
+      && counts.roads !== data.roads.length) {
+      fail(file, `meta.counts.roads=${counts.roads} не совпадает с фактическим ${data.roads.length}`);
+    }
+    if (counts.road_points !== undefined && counts.road_points !== roadPoints) {
+      fail(file, `meta.counts.road_points=${counts.road_points} не совпадает с фактическим ${roadPoints}`);
+    }
+  }
+
+  if (Array.isArray(data.milestones) || Array.isArray(data.roads)) {
+    return {
+      milestones: Array.isArray(data.milestones) ? data.milestones.length : 0,
+      roads: Array.isArray(data.roads) ? data.roads.length : 0,
+      roadPoints,
+      singlePointRoads
+    };
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// content.json (секция updates)
+// ---------------------------------------------------------------------------
+function validateContent() {
+  const file = 'content.json';
+  const data = readJson(file);
+  if (!data) return null;
+
+  if (!isObject(data)) {
+    fail(file, 'корень должен быть объектом');
+    return null;
+  }
+  if (!isObject(data.meta)) {
+    fail(file, 'отсутствует объект meta');
+  } else {
+    checkRequiredStrings(file, data.meta, ['lang', 'title', 'description'], 'meta');
+  }
+
+  if (!isObject(data.updates)) {
+    fail(file, 'отсутствует объект updates');
+  } else {
+    const updates = data.updates;
+    if (typeof updates.manifestUrl !== 'string') {
+      fail(file, 'updates.manifestUrl должен быть строкой (пустая строка — проверка выключена)');
+    } else if (updates.manifestUrl.trim() && !isHttpUrl(updates.manifestUrl.trim())) {
+      fail(file, 'updates.manifestUrl должен быть пустым или корректным http(s)-URL');
+    }
+    if (!isFiniteNumber(updates.checkIntervalHours) || updates.checkIntervalHours <= 0) {
+      fail(file, 'updates.checkIntervalHours должен быть положительным числом');
+    }
+    if (!isObject(updates.banner)) {
+      fail(file, 'отсутствует объект updates.banner');
+    } else {
+      checkRequiredStrings(file, updates.banner, [
+        'kbTitle', 'kbText', 'updateButton', 'laterButton', 'updating',
+        'errorText', 'appTitle', 'appText', 'reloadButton', 'closeAria'
+      ], 'updates.banner');
+      if (isNonEmptyString(updates.banner.kbText) && !updates.banner.kbText.includes('{version}')) {
+        fail(file, 'updates.banner.kbText должен содержать плейсхолдер {version}');
+      }
+    }
+  }
+
+  return {};
+}
+
+// ---------------------------------------------------------------------------
+// versions.json (хеши и версия базы знаний)
+// ---------------------------------------------------------------------------
+function validateVersionsFile() {
+  const result = checkVersions();
+  for (const message of result.errors) fail(VERSIONS_FILE, message);
+  for (const message of result.warnings) warn(VERSIONS_FILE, message);
+  return result.ok ? { version: result.version } : null;
+}
+
+// ---------------------------------------------------------------------------
+// Runner
+// ---------------------------------------------------------------------------
+function main() {
+  console.log('Валидация данных Gai Helper...\n');
+
+  const results = [
+    ['pdd.json', validatePdd()],
+    ['fz.json', validateFz()],
+    ['orders.json', validateOrders()],
+    ['road_offline.json', validateRoadOffline()],
+    ['content.json', validateContent()],
+    [VERSIONS_FILE, validateVersionsFile()]
+  ];
+
+  for (const [file, result] of results) {
+    if (result) {
+      const details = Object.entries(result)
+        .filter(([, value]) => typeof value === 'number')
+        .map(([key, value]) => `${key}: ${value}`)
+        .join(', ');
+      console.log(`  [OK] ${file}${details ? ` (${details})` : ''}`);
+    } else {
+      console.log(`  [FAIL] ${file}`);
+    }
+  }
+
+  if (warnings.length > 0) {
+    console.log(`\nПредупреждения (${warnings.length}):`);
+    for (const message of warnings) console.log(`  - ${message}`);
+  }
+
+  if (errors.length > 0) {
+    console.log(`\nОшибки (${errors.length}):`);
+    for (const message of errors) console.log(`  - ${message}`);
+    console.error('\nВалидация не пройдена.');
+    process.exitCode = 1;
+    return;
+  }
+
+  console.log('\nВалидация пройдена: ошибок нет.');
+}
+
+main();

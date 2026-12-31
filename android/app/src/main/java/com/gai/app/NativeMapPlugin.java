@@ -1,0 +1,245 @@
+package com.gai.app;
+
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.WebView;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+import org.json.JSONObject;
+
+/**
+ * Capacitor-плагин нативной карты. Создаёт NativeMapView поверх WebView
+ * в границах HTML-контейнера #mapViewport и управляет его состоянием.
+ *
+ * Методы Capacitor выполняются в фоновом потоке CapacitorPlugins, поэтому
+ * все операции с View и LayoutParams переключаются на главный поток.
+ */
+@CapacitorPlugin(name = "NativeMap")
+public class NativeMapPlugin extends Plugin implements NativeMapView.Listener {
+
+    private NativeMapView mapView = null;
+    private ViewGroup mapParent = null;
+    private float density = 1f;
+    private boolean destroyed = false;
+
+    private void runOnUi(Runnable action) {
+        AppCompatActivity activity = getActivity();
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        activity.runOnUiThread(action);
+    }
+
+    @PluginMethod
+    public void mount(final PluginCall call) {
+        runOnUi(() -> doMount(call));
+    }
+
+    private void doMount(PluginCall call) {
+        if (destroyed) {
+            call.reject("Native map is destroyed");
+            return;
+        }
+        JSONObject data = call.getData();
+        try {
+            if (mapView == null) {
+                WebView webView = getBridge().getWebView();
+                if (webView == null) {
+                    call.reject("WebView is not available");
+                    return;
+                }
+                ViewGroup parent = (ViewGroup) webView.getParent();
+                if (parent == null) {
+                    call.reject("WebView parent is not available");
+                    return;
+                }
+                JSONObject meta = data.optJSONObject("meta");
+                if (meta == null) {
+                    call.reject("Map metadata is missing");
+                    return;
+                }
+                density = getContext().getResources().getDisplayMetrics().density;
+                NativeMapView view = new NativeMapView(getContext());
+                view.setListener(this);
+                view.configure(meta);
+                view.applyUiState(data);
+                JSONObject viewState = data.optJSONObject("view");
+                if (viewState != null) view.setViewFromJson(viewState, false, false);
+                ViewGroup.MarginLayoutParams lp = new ViewGroup.MarginLayoutParams(1, 1);
+                parent.addView(view, lp);
+                view.setVisibility(View.GONE);
+                mapView = view;
+                mapParent = parent;
+            } else {
+                JSONObject meta = data.optJSONObject("meta");
+                if (meta != null) mapView.configure(meta);
+                mapView.applyUiState(data);
+                JSONObject viewState = data.optJSONObject("view");
+                if (viewState != null) mapView.setViewFromJson(viewState, false, false);
+            }
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Native map mount failed: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void setBounds(final PluginCall call) {
+        runOnUi(() -> doSetBounds(call));
+    }
+
+    private void doSetBounds(PluginCall call) {
+        if (mapView == null || mapParent == null) {
+            call.resolve();
+            return;
+        }
+        try {
+            JSONObject data = call.getData();
+            boolean visible = data.optBoolean("visible", false);
+            if (!visible) {
+                mapView.setVisibility(View.GONE);
+                call.resolve();
+                return;
+            }
+            float x = (float) data.optDouble("x", 0);
+            float y = (float) data.optDouble("y", 0);
+            float w = (float) data.optDouble("width", 0);
+            float h = (float) data.optDouble("height", 0);
+            float offX = (float) data.optDouble("offsetX", 0);
+            float offY = (float) data.optDouble("offsetY", 0);
+            float vpW = (float) data.optDouble("viewportW", 0);
+            float vpH = (float) data.optDouble("viewportH", 0);
+            if (w < 1f || h < 1f || vpW < 1f || vpH < 1f) {
+                mapView.setVisibility(View.GONE);
+                call.resolve();
+                return;
+            }
+
+            int left = Math.round(x * density);
+            int top = Math.round(y * density);
+            int width = Math.max(1, Math.round(w * density));
+            int height = Math.max(1, Math.round(h * density));
+            ViewGroup.LayoutParams existing = mapView.getLayoutParams();
+            if (existing instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) existing;
+                boolean changed = mlp.leftMargin != left || mlp.topMargin != top
+                        || mlp.width != width || mlp.height != height;
+                if (changed) {
+                    mlp.leftMargin = left;
+                    mlp.topMargin = top;
+                    mlp.width = width;
+                    mlp.height = height;
+                    mapView.setLayoutParams(mlp);
+                }
+            } else {
+                ViewGroup.MarginLayoutParams mlp = new ViewGroup.MarginLayoutParams(width, height);
+                mlp.leftMargin = left;
+                mlp.topMargin = top;
+                mapView.setLayoutParams(mlp);
+            }
+
+            boolean round = Math.abs(offX) < 0.5f && Math.abs(offY) < 0.5f
+                    && Math.abs(w - vpW) < 0.6f && Math.abs(h - vpH) < 0.6f;
+            mapView.setViewport(offX, offY, vpW, vpH, round);
+            if (mapView.getVisibility() != View.VISIBLE) {
+                mapView.setVisibility(View.VISIBLE);
+                mapView.bringToFront();
+            }
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Native map bounds failed: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void setState(final PluginCall call) {
+        runOnUi(() -> {
+            if (mapView == null) {
+                call.resolve();
+                return;
+            }
+            try {
+                mapView.applyUiState(call.getData());
+                call.resolve();
+            } catch (Exception e) {
+                call.reject("Native map state failed: " + e.getMessage());
+            }
+        });
+    }
+
+    @PluginMethod
+    public void setView(final PluginCall call) {
+        runOnUi(() -> {
+            if (mapView == null) {
+                call.resolve();
+                return;
+            }
+            try {
+                mapView.setViewFromJs(call.getData());
+                call.resolve();
+            } catch (Exception e) {
+                call.reject("Native map view failed: " + e.getMessage());
+            }
+        });
+    }
+
+    @PluginMethod
+    public void unmount(final PluginCall call) {
+        runOnUi(() -> {
+            if (mapView != null) {
+                mapView.cancelAnimations();
+                mapView.setVisibility(View.GONE);
+            }
+            call.resolve();
+        });
+    }
+
+    @Override
+    public void onStateChanged(double lat, double lon, float zoom, boolean panned, boolean zoomed) {
+        JSObject data = new JSObject();
+        data.put("lat", lat);
+        data.put("lon", lon);
+        data.put("zoom", zoom);
+        data.put("pan", panned);
+        data.put("zoomed", zoomed);
+        notifyListeners("state", data);
+    }
+
+    @Override
+    public void onLocateRequested() {
+        notifyListeners("locate", new JSObject());
+    }
+
+    @Override
+    public void onError(String message) {
+        JSObject data = new JSObject();
+        data.put("message", message);
+        notifyListeners("error", data);
+    }
+
+    @Override
+    protected void handleOnPause() {
+        if (mapView != null) mapView.cancelAnimations();
+        super.handleOnPause();
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        destroyed = true;
+        if (mapView != null) {
+            if (mapView.getParent() instanceof ViewGroup) {
+                ((ViewGroup) mapView.getParent()).removeView(mapView);
+            }
+            mapView.setListener(null);
+            mapView.destroy();
+            mapView = null;
+        }
+        mapParent = null;
+        super.handleOnDestroy();
+    }
+}

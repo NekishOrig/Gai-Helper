@@ -1,0 +1,35 @@
+﻿node_modules/
+android/build/
+android/.gradle/
+android/local.properties
+android/app/build/
+.idea/
+*.iml
+.gradle/
+.DS_Store
+Thumbs.db
+my-release-key
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+android/app/release/
+*.apk
+*.aab
+
+# Секреты и локальные env-файлы (не коммитить реальные значения)
+.env
+.env.*
+!.env.example
+
+# Google/Firebase конфиг с API-ключами (если появится)
+google-services.json
+
+# Служебный мусор Python
+__pycache__/
+*.pyc
+
+# Сгенерированные офлайн-сборки (создаются scripts/build_offline.js)
+dist/
