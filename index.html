@@ -96,10 +96,15 @@
                                 <p class="text-[11px] text-blue-200/90 dark:text-slate-400" data-content="pdd.subtitle"></p>
                             </div>
                         </div>
-                        <button type="button" onclick="toggleTheme()" data-content-aria-label="shared.themeToggle" class="md:hidden p-2 rounded-lg bg-blue-800/80 text-blue-100 hover:text-white border border-sky-300/20 flex-shrink-0">
-                            <i class="fa-solid fa-moon dark:hidden"></i>
-                            <i class="fa-solid fa-sun hidden dark:block text-sky-300"></i>
-                        </button>
+                        <div class="flex items-center gap-1.5 md:hidden">
+                            <button type="button" onclick="openAboutModal()" data-content-aria-label="updates.about.openAria" data-content-title="updates.about.openButton" class="p-2 rounded-lg bg-blue-800/80 text-blue-100 hover:text-white border border-sky-300/20 flex-shrink-0">
+                                <i class="fa-solid fa-circle-info"></i>
+                            </button>
+                            <button type="button" onclick="toggleTheme()" data-content-aria-label="shared.themeToggle" class="p-2 rounded-lg bg-blue-800/80 text-blue-100 hover:text-white border border-sky-300/20 flex-shrink-0">
+                                <i class="fa-solid fa-moon dark:hidden"></i>
+                                <i class="fa-solid fa-sun hidden dark:block text-sky-300"></i>
+                            </button>
+                        </div>
                     </div>
 
                     <div class="flex flex-row items-center gap-2 w-full md:w-auto">
@@ -108,6 +113,9 @@
                             <input type="text" id="searchInputPdd" data-content-placeholder="pdd.searchPlaceholder" autocomplete="off"
                                    class="w-full md:w-80 pl-9 pr-3 py-1.5 bg-blue-950/50 dark:bg-slate-900 border border-sky-300/25 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-white placeholder-blue-200/60 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400/50">
                         </div>
+                        <button type="button" onclick="openAboutModal()" data-content-aria-label="updates.about.openAria" data-content-title="updates.about.openButton" class="hidden md:flex items-center justify-center p-2.5 rounded-xl bg-blue-800/80 dark:bg-slate-900 text-blue-100 dark:text-slate-300 hover:bg-blue-700 dark:hover:bg-slate-800 border border-sky-300/20 dark:border-slate-700 transition flex-shrink-0">
+                            <i class="fa-solid fa-circle-info"></i>
+                        </button>
                         <button type="button" onclick="toggleTheme()" data-content-aria-label="shared.themeToggle" class="hidden md:flex items-center justify-center p-2.5 rounded-xl bg-blue-800/80 dark:bg-slate-900 text-blue-100 dark:text-slate-300 hover:bg-blue-700 dark:hover:bg-slate-800 border border-sky-300/20 dark:border-slate-700 transition flex-shrink-0">
                             <i class="fa-solid fa-moon dark:hidden"></i>
                             <i class="fa-solid fa-sun hidden dark:block text-sky-300"></i>
@@ -161,10 +169,15 @@
                                 <p class="text-[11px] text-blue-200/90 dark:text-slate-400" data-content="fz.subtitle"></p>
                             </div>
                         </div>
-                        <button type="button" onclick="toggleTheme()" data-content-aria-label="shared.themeToggle" class="md:hidden p-2 rounded-lg bg-blue-800/80 text-blue-100 hover:text-white border border-sky-300/20 flex-shrink-0">
-                            <i class="fa-solid fa-moon dark:hidden"></i>
-                            <i class="fa-solid fa-sun hidden dark:block text-sky-300"></i>
-                        </button>
+                        <div class="flex items-center gap-1.5 md:hidden">
+                            <button type="button" onclick="openAboutModal()" data-content-aria-label="updates.about.openAria" data-content-title="updates.about.openButton" class="p-2 rounded-lg bg-blue-800/80 text-blue-100 hover:text-white border border-sky-300/20 flex-shrink-0">
+                                <i class="fa-solid fa-circle-info"></i>
+                            </button>
+                            <button type="button" onclick="toggleTheme()" data-content-aria-label="shared.themeToggle" class="p-2 rounded-lg bg-blue-800/80 text-blue-100 hover:text-white border border-sky-300/20 flex-shrink-0">
+                                <i class="fa-solid fa-moon dark:hidden"></i>
+                                <i class="fa-solid fa-sun hidden dark:block text-sky-300"></i>
+                            </button>
+                        </div>
                     </div>
 
                     <div class="flex flex-row items-center gap-2 w-full md:w-auto">
@@ -173,6 +186,9 @@
                             <input type="text" id="searchInputFz" data-content-placeholder="fz.searchPlaceholder" autocomplete="off"
                                    class="w-full md:w-80 pl-9 pr-3 py-1.5 bg-blue-950/50 dark:bg-slate-900 border border-sky-300/25 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-white placeholder-blue-200/60 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400/50">
                         </div>
+                        <button type="button" onclick="openAboutModal()" data-content-aria-label="updates.about.openAria" data-content-title="updates.about.openButton" class="hidden md:flex items-center justify-center p-2.5 rounded-xl bg-blue-800/80 dark:bg-slate-900 text-blue-100 dark:text-slate-300 hover:bg-blue-700 dark:hover:bg-slate-800 border border-sky-300/20 dark:border-slate-700 transition flex-shrink-0">
+                            <i class="fa-solid fa-circle-info"></i>
+                        </button>
                         <button type="button" onclick="toggleTheme()" data-content-aria-label="shared.themeToggle" class="hidden md:flex items-center justify-center p-2.5 rounded-xl bg-blue-800/80 dark:bg-slate-900 text-blue-100 dark:text-slate-300 hover:bg-blue-700 dark:hover:bg-slate-800 border border-sky-300/20 dark:border-slate-700 transition flex-shrink-0">
                             <i class="fa-solid fa-moon dark:hidden"></i>
                             <i class="fa-solid fa-sun hidden dark:block text-sky-300"></i>
@@ -225,10 +241,15 @@
                             <p class="text-[11px] text-blue-200/90 dark:text-slate-400" data-content="map.subtitle"></p>
                         </div>
                     </div>
-                    <button type="button" onclick="toggleTheme()" data-content-aria-label="shared.themeToggle" class="flex items-center justify-center p-2.5 rounded-xl bg-blue-800/80 dark:bg-slate-900 text-blue-100 dark:text-slate-300 hover:bg-blue-700 dark:hover:bg-slate-800 border border-sky-300/20 dark:border-slate-700 transition flex-shrink-0">
-                        <i class="fa-solid fa-moon dark:hidden"></i>
-                        <i class="fa-solid fa-sun hidden dark:block text-sky-300"></i>
-                    </button>
+                    <div class="flex items-center gap-2 flex-shrink-0">
+                        <button type="button" onclick="openAboutModal()" data-content-aria-label="updates.about.openAria" data-content-title="updates.about.openButton" class="flex items-center justify-center p-2.5 rounded-xl bg-blue-800/80 dark:bg-slate-900 text-blue-100 dark:text-slate-300 hover:bg-blue-700 dark:hover:bg-slate-800 border border-sky-300/20 dark:border-slate-700 transition flex-shrink-0">
+                            <i class="fa-solid fa-circle-info"></i>
+                        </button>
+                        <button type="button" onclick="toggleTheme()" data-content-aria-label="shared.themeToggle" class="flex items-center justify-center p-2.5 rounded-xl bg-blue-800/80 dark:bg-slate-900 text-blue-100 dark:text-slate-300 hover:bg-blue-700 dark:hover:bg-slate-800 border border-sky-300/20 dark:border-slate-700 transition flex-shrink-0">
+                            <i class="fa-solid fa-moon dark:hidden"></i>
+                            <i class="fa-solid fa-sun hidden dark:block text-sky-300"></i>
+                        </button>
+                    </div>
                 </div>
             </div>
         </header>
@@ -347,10 +368,15 @@
                             <p class="text-[11px] text-blue-200/90 dark:text-slate-400" data-content="policy.subtitle"></p>
                         </div>
                     </div>
-                    <button type="button" onclick="toggleTheme()" data-content-aria-label="shared.themeToggle" class="flex items-center justify-center p-2.5 rounded-xl bg-blue-800/80 dark:bg-slate-900 text-blue-100 dark:text-slate-300 hover:bg-blue-700 dark:hover:bg-slate-800 border border-sky-300/20 dark:border-slate-700 transition flex-shrink-0">
-                        <i class="fa-solid fa-moon dark:hidden"></i>
-                        <i class="fa-solid fa-sun hidden dark:block text-sky-300"></i>
-                    </button>
+                    <div class="flex items-center gap-2 flex-shrink-0">
+                        <button type="button" onclick="openAboutModal()" data-content-aria-label="updates.about.openAria" data-content-title="updates.about.openButton" class="flex items-center justify-center p-2.5 rounded-xl bg-blue-800/80 dark:bg-slate-900 text-blue-100 dark:text-slate-300 hover:bg-blue-700 dark:hover:bg-slate-800 border border-sky-300/20 dark:border-slate-700 transition flex-shrink-0">
+                            <i class="fa-solid fa-circle-info"></i>
+                        </button>
+                        <button type="button" onclick="toggleTheme()" data-content-aria-label="shared.themeToggle" class="flex items-center justify-center p-2.5 rounded-xl bg-blue-800/80 dark:bg-slate-900 text-blue-100 dark:text-slate-300 hover:bg-blue-700 dark:hover:bg-slate-800 border border-sky-300/20 dark:border-slate-700 transition flex-shrink-0">
+                            <i class="fa-solid fa-moon dark:hidden"></i>
+                            <i class="fa-solid fa-sun hidden dark:block text-sky-300"></i>
+                        </button>
+                    </div>
                 </div>
             </div>
         </header>
@@ -539,10 +565,15 @@
                                 <p class="text-[11px] text-blue-200/90 dark:text-slate-400" data-content="orders.subtitle"></p>
                             </div>
                         </div>
-                        <button type="button" onclick="toggleTheme()" data-content-aria-label="shared.themeToggle" class="md:hidden p-2 rounded-lg bg-blue-800/80 text-blue-100 hover:text-white border border-sky-300/20 flex-shrink-0">
-                            <i class="fa-solid fa-moon dark:hidden"></i>
-                            <i class="fa-solid fa-sun hidden dark:block text-sky-300"></i>
-                        </button>
+                        <div class="flex items-center gap-1.5 md:hidden">
+                            <button type="button" onclick="openAboutModal()" data-content-aria-label="updates.about.openAria" data-content-title="updates.about.openButton" class="p-2 rounded-lg bg-blue-800/80 text-blue-100 hover:text-white border border-sky-300/20 flex-shrink-0">
+                                <i class="fa-solid fa-circle-info"></i>
+                            </button>
+                            <button type="button" onclick="toggleTheme()" data-content-aria-label="shared.themeToggle" class="p-2 rounded-lg bg-blue-800/80 text-blue-100 hover:text-white border border-sky-300/20 flex-shrink-0">
+                                <i class="fa-solid fa-moon dark:hidden"></i>
+                                <i class="fa-solid fa-sun hidden dark:block text-sky-300"></i>
+                            </button>
+                        </div>
                     </div>
 
                     <div class="flex flex-row items-center gap-2 w-full md:w-auto">
@@ -555,6 +586,9 @@
                                 <i class="fa-solid fa-xmark text-xs"></i>
                             </button>
                         </div>
+                        <button type="button" onclick="openAboutModal()" data-content-aria-label="updates.about.openAria" data-content-title="updates.about.openButton" class="hidden md:flex items-center justify-center p-2.5 rounded-xl bg-blue-800/80 dark:bg-slate-900 text-blue-100 dark:text-slate-300 hover:bg-blue-700 dark:hover:bg-slate-800 border border-sky-300/20 dark:border-slate-700 transition flex-shrink-0">
+                            <i class="fa-solid fa-circle-info"></i>
+                        </button>
                         <button type="button" onclick="toggleTheme()" data-content-aria-label="shared.themeToggle" class="hidden md:flex items-center justify-center p-2.5 rounded-xl bg-blue-800/80 dark:bg-slate-900 text-blue-100 dark:text-slate-300 hover:bg-blue-700 dark:hover:bg-slate-800 border border-sky-300/20 dark:border-slate-700 transition flex-shrink-0">
                             <i class="fa-solid fa-moon dark:hidden"></i>
                             <i class="fa-solid fa-sun hidden dark:block text-sky-300"></i>
@@ -609,10 +643,17 @@
     <!-- ОБЩИЙ ПОДВАЛ: ПРИМЕЧАНИЕ                   -->
     <!-- ========================================== -->
     <footer class="site-footer mt-6 border-t border-blue-100 dark:border-slate-800 bg-white dark:bg-slate-950">
-        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4 space-y-3">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4 pb-3 space-y-3">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-[11px] text-slate-500 dark:text-slate-400">
                 <p data-content="shared.footerLeft"></p>
                 <p id="footerSource" data-content="shared.footerSource"></p>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <button type="button" onclick="openAboutModal()" data-content-aria-label="updates.about.openAria" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-slate-900 text-blue-800 dark:text-sky-300 hover:bg-blue-100 dark:hover:bg-slate-800 border border-blue-100 dark:border-slate-800 font-semibold transition">
+                    <i class="fa-solid fa-circle-info"></i>
+                    <span data-content="updates.about.openButton"></span>
+                </button>
+                <span id="footerAppVersion" class="js-app-version text-slate-500 dark:text-slate-400 font-medium"></span>
             </div>
         </div>
     </footer>
@@ -751,6 +792,49 @@
         </div>
     </div>
 
+    <!-- ========================================== -->
+    <!-- МОДАЛЬНОЕ ОКНО «О ПРИЛОЖЕНИИ»              -->
+    <!-- ========================================== -->
+    <div id="aboutModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 hidden items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="aboutModalTitle">
+        <div class="modal-panel bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full max-h-[90vh] flex flex-col shadow-2xl border border-blue-100 dark:border-slate-700 overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-blue-50 dark:border-slate-800 flex justify-between items-start gap-3 bg-gradient-to-r from-blue-50 to-sky-50 dark:from-slate-900 dark:to-slate-900">
+                <div class="min-w-0 flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-blue-700 text-white flex items-center justify-center flex-shrink-0 shadow-sm">
+                        <i class="fa-solid fa-circle-info text-sm"></i>
+                    </div>
+                    <h3 id="aboutModalTitle" class="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-snug" data-content="updates.about.title"></h3>
+                </div>
+                <button type="button" id="aboutModalClose" data-content-aria-label="updates.about.closeButton" class="text-slate-400 hover:text-blue-700 dark:hover:text-sky-300 p-1.5 rounded-lg hover:bg-blue-100/60 dark:hover:bg-slate-800 transition flex-shrink-0">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+            <div class="p-4 sm:p-6 overflow-y-auto custom-scrollbar space-y-4">
+                <div>
+                    <p class="text-base font-bold text-slate-900 dark:text-white" data-content="updates.about.appName"></p>
+                    <p class="mt-1.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed" data-content="updates.about.description"></p>
+                </div>
+                <div class="rounded-xl border border-blue-100 dark:border-slate-800 bg-blue-50/60 dark:bg-slate-950/50 p-3.5 space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
+                    <p id="aboutVersionText" class="font-semibold text-slate-800 dark:text-slate-100"></p>
+                    <p id="aboutPlatformText"></p>
+                </div>
+                <p id="aboutUpdateStatus" class="hidden text-xs font-medium text-blue-800 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/50 rounded-xl px-3 py-2 leading-snug" aria-live="polite"></p>
+                <div class="flex flex-col gap-2">
+                    <button type="button" id="aboutCheckBtn" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 active:bg-blue-900 text-white text-xs font-bold transition shadow-sm disabled:opacity-60 disabled:cursor-not-allowed">
+                        <i class="fa-solid fa-rotate-right text-[11px]"></i>
+                        <span data-content="updates.release.checkButton"></span>
+                    </button>
+                    <button type="button" id="aboutGithubBtn" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-sky-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 border border-blue-200 dark:border-blue-900/60 text-xs font-bold transition">
+                        <i class="fa-brands fa-github"></i>
+                        <span data-content="updates.about.githubButton"></span>
+                    </button>
+                </div>
+            </div>
+            <div class="p-3.5 sm:p-4 border-t border-blue-50 dark:border-slate-800 bg-blue-50/50 dark:bg-slate-900 flex justify-end">
+                <button type="button" id="aboutCloseBtn" class="px-4 py-2 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold transition" data-content="updates.about.closeButton"></button>
+            </div>
+        </div>
+    </div>
+
     <script>
         'use strict';
 
@@ -795,7 +879,14 @@
             kbRemoteManifestUrl: '',
             kbBannerMode: null,
             kbBannerVersion: '',
-            kbUpdateBusy: false
+            kbUpdateBusy: false,
+            appInfo: null,
+            appReleaseInfo: null,
+            appReleaseBusy: false,
+            appReleasePercent: 0,
+            appReleaseCheckBusy: false,
+            appReleaseCheckError: false,
+            appReleaseProgressBound: false
         };
 
         // DOM-элементы
@@ -3713,9 +3804,17 @@
         const KB_CHECK_TIMEOUT_MS = 8000;
         const KB_FILE_TIMEOUT_MS = 20000;
         const KB_SW_UPDATE_MIN_INTERVAL_MS = 30 * 60 * 1000;
+        const APP_VERSION_URL = './app-version.json';
+        const APP_RELEASE_API_URL = 'https://api.github.com/repos/NekishOrig/Gai-Helper/releases/latest';
+        const APP_RELEASE_PAGE_URL = 'https://github.com/NekishOrig/Gai-Helper/releases/latest';
+        const APP_RELEASE_ASSET_NAME = 'Pamyatka-GAI.apk';
+        const APP_RELEASE_CHECK_TIMEOUT_MS = 8000;
+        const APP_RELEASE_LAST_CHECK_KEY = 'gai_app_release_last_check_at';
+        const APP_UPDATE_DISMISSED_KEY = 'gai_app_update_dismissed_version';
         let swRegistration = null;
         let lastSwUpdateCheckAt = 0;
         let appUpdateDismissed = false;
+        let appInfoPromise = null;
 
         function storageGet(key) {
             try { return window.localStorage.getItem(key); } catch (err) { return null; }
@@ -3920,11 +4019,54 @@
             const value = getContent('updates.banner.' + key, fallback || '');
             return typeof value === 'string' ? value : (fallback || '');
         }
+        function releaseText(key, fallback) {
+            const value = getContent('updates.release.' + key, fallback || '');
+            return typeof value === 'string' ? value : (fallback || '');
+        }
+        function aboutText(key, fallback) {
+            const value = getContent('updates.about.' + key, fallback || '');
+            return typeof value === 'string' ? value : (fallback || '');
+        }
+
+        function getCapacitorPlatform() {
+            try {
+                const cap = window.Capacitor;
+                if (cap && typeof cap.getPlatform === 'function') {
+                    const platform = cap.getPlatform();
+                    if (platform) return String(platform);
+                }
+            } catch (err) { /* ignore */ }
+            return 'web';
+        }
+
+        function getAppUpdatePlugin() {
+            try {
+                const cap = window.Capacitor;
+                const plugin = cap && cap.Plugins && cap.Plugins.AppUpdate;
+                return plugin || null;
+            } catch (err) {
+                return null;
+            }
+        }
+
+        function isAndroidNative() {
+            return isNativeApp() && getCapacitorPlatform() === 'android';
+        }
+
+        function appReleaseActionLabel() {
+            return isAndroidNative() ? releaseText('updateButton') : releaseText('openReleaseButton');
+        }
+
+        function appReleaseDownloadingLabel(percent) {
+            const p = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+            return typographText(fmt(releaseText('downloading'), { percent: p }));
+        }
 
         function showUpdateBanner(mode, version) {
             const banner = document.getElementById('kbUpdateBanner');
             if (!banner) return;
             const isApp = mode === 'app';
+            const isRelease = mode === 'release';
             const titleEl = document.getElementById('kbUpdateTitle');
             const textEl = document.getElementById('kbUpdateText');
             const errorEl = document.getElementById('kbUpdateError');
@@ -3937,13 +4079,23 @@
             state.kbBannerVersion = version || '';
             banner.dataset.mode = mode;
             banner.dataset.version = version || '';
-            if (titleEl) titleEl.textContent = typographText(bannerText(isApp ? 'appTitle' : 'kbTitle'));
-            if (textEl) {
-                const template = bannerText(isApp ? 'appText' : 'kbText');
-                textEl.textContent = typographText(isApp ? template : fmt(template, { version: version || '' }));
+            if (isRelease) {
+                const currentVersion = state.appInfo && state.appInfo.version ? state.appInfo.version : '';
+                if (titleEl) titleEl.textContent = typographText(fmt(releaseText('availableTitle'), { version: version || '' }));
+                if (textEl) textEl.textContent = typographText(fmt(releaseText('availableText'), { current: currentVersion, version: version || '' }));
+            } else {
+                if (titleEl) titleEl.textContent = typographText(bannerText(isApp ? 'appTitle' : 'kbTitle'));
+                if (textEl) {
+                    const template = bannerText(isApp ? 'appText' : 'kbText');
+                    textEl.textContent = typographText(isApp ? template : fmt(template, { version: version || '' }));
+                }
             }
             if (errorEl) { errorEl.textContent = ''; errorEl.classList.add('hidden'); }
-            if (actionLabel) actionLabel.textContent = isApp ? bannerText('reloadButton') : bannerText('updateButton');
+            if (actionLabel) {
+                actionLabel.textContent = isRelease
+                    ? appReleaseActionLabel()
+                    : (isApp ? bannerText('reloadButton') : bannerText('updateButton'));
+            }
             if (laterLabel) laterLabel.textContent = bannerText('laterButton');
             if (closeBtn) closeBtn.setAttribute('aria-label', bannerText('closeAria'));
             if (actionBtn) actionBtn.disabled = false;
@@ -3959,9 +4111,11 @@
         }
 
         function dismissUpdateBanner() {
-            if (state.kbUpdateBusy) return;
+            if (state.kbUpdateBusy || state.appReleaseBusy) return;
             if (state.kbBannerMode === 'kb' && state.kbBannerVersion) {
                 storageSet(KB_DISMISSED_KEY, state.kbBannerVersion);
+            } else if (state.kbBannerMode === 'release' && state.kbBannerVersion) {
+                storageSet(APP_UPDATE_DISMISSED_KEY, state.kbBannerVersion);
             } else if (state.kbBannerMode === 'app') {
                 appUpdateDismissed = true;
             }
@@ -3976,8 +4130,34 @@
             if (actionBtn) actionBtn.disabled = !!busy;
             if (laterBtn) laterBtn.disabled = !!busy;
             if (actionLabel) {
-                if (busy) actionLabel.textContent = bannerText('updating');
-                else actionLabel.textContent = state.kbBannerMode === 'app' ? bannerText('reloadButton') : bannerText('updateButton');
+                if (busy) {
+                    actionLabel.textContent = state.kbBannerMode === 'release'
+                        ? appReleaseDownloadingLabel(state.appReleasePercent)
+                        : bannerText('updating');
+                } else if (state.kbBannerMode === 'app') {
+                    actionLabel.textContent = bannerText('reloadButton');
+                } else if (state.kbBannerMode === 'release') {
+                    actionLabel.textContent = appReleaseActionLabel();
+                } else {
+                    actionLabel.textContent = bannerText('updateButton');
+                }
+            }
+        }
+
+        function setAppReleaseBannerBusy(busy, percent) {
+            state.appReleaseBusy = !!busy;
+            if (typeof percent === 'number' && Number.isFinite(percent)) {
+                state.appReleasePercent = Math.max(0, Math.min(100, Math.round(percent)));
+            }
+            const actionBtn = document.getElementById('kbUpdateActionBtn');
+            const laterBtn = document.getElementById('kbUpdateLaterBtn');
+            const actionLabel = document.getElementById('kbUpdateActionLabel');
+            if (actionBtn) actionBtn.disabled = !!busy;
+            if (laterBtn) laterBtn.disabled = !!busy;
+            if (actionLabel && state.kbBannerMode === 'release') {
+                actionLabel.textContent = busy
+                    ? appReleaseDownloadingLabel(state.appReleasePercent)
+                    : appReleaseActionLabel();
             }
         }
 
@@ -4091,7 +4271,11 @@
                         location.reload();
                         return;
                     }
-                    if (state.kbBannerMode === 'kb') applyKnowledgeUpdate();
+                    if (state.kbBannerMode === 'kb') {
+                        applyKnowledgeUpdate();
+                        return;
+                    }
+                    if (state.kbBannerMode === 'release') startAppReleaseUpdate();
                 });
             }
             if (laterBtn) laterBtn.addEventListener('click', dismissUpdateBanner);
@@ -4114,9 +4298,374 @@
             } catch (err) { /* ignore */ }
         }
 
-        function runUpdateChecks(force) {
+        function runUpdateChecks(force, options) {
+            const opts = options || {};
             checkForKnowledgeUpdate({ force: force === true });
             checkServiceWorkerUpdate(force === true);
+            if (!opts.skipAppRelease) checkForAppReleaseUpdate({ force: force === true });
+        }
+
+        // ------------------------------------------------------------------
+        // Версия приложения и проверка обновлений по GitHub Releases
+        // ------------------------------------------------------------------
+        function aboutPlatformLabel(platform) {
+            const key = platform || 'web';
+            const names = getContent('updates.about.platformNames', null);
+            if (names && typeof names === 'object' && typeof names[key] === 'string' && names[key]) {
+                return names[key];
+            }
+            return key;
+        }
+
+        function updateAboutInfoView(info) {
+            const data = info || state.appInfo;
+            if (!data) return;
+            const versionEl = document.getElementById('aboutVersionText');
+            const platformEl = document.getElementById('aboutPlatformText');
+            if (versionEl) {
+                const version = data.version ? String(data.version) : '';
+                const build = data.versionCode !== '' && data.versionCode != null ? String(data.versionCode) : '';
+                const template = aboutText('version');
+                versionEl.textContent = template
+                    ? typographText(fmt(template, { version: version || '—', build: build || '—' }))
+                    : '';
+            }
+            if (platformEl) {
+                const template = aboutText('platform');
+                platformEl.textContent = template
+                    ? typographText(fmt(template, { platform: aboutPlatformLabel(data.platform) }))
+                    : '';
+            }
+        }
+
+        function applyAppInfoLabels(info) {
+            if (info) state.appInfo = info;
+            const data = info || state.appInfo;
+            const version = data && data.version ? String(data.version) : '';
+            document.querySelectorAll('.js-app-version').forEach(el => {
+                if (!version) {
+                    el.textContent = '';
+                    el.classList.add('hidden');
+                    return;
+                }
+                const template = aboutText('versionShort');
+                el.classList.remove('hidden');
+                el.textContent = template ? typographText(fmt(template, { version })) : '';
+            });
+            updateAboutInfoView(data);
+        }
+
+        async function loadAppInfo() {
+            const native = isNativeApp();
+            const platform = getCapacitorPlatform();
+            let version = '';
+            let versionCode = '';
+            let packageName = '';
+            let resolvedPlatform = platform;
+            const plugin = getAppUpdatePlugin();
+            if (native && plugin && typeof plugin.getInfo === 'function') {
+                try {
+                    const pluginInfo = await plugin.getInfo();
+                    if (pluginInfo && typeof pluginInfo === 'object') {
+                        if (pluginInfo.versionName != null) version = String(pluginInfo.versionName).trim();
+                        if (pluginInfo.versionCode !== '' && pluginInfo.versionCode != null) versionCode = pluginInfo.versionCode;
+                        if (pluginInfo.platform) resolvedPlatform = String(pluginInfo.platform);
+                        if (pluginInfo.packageName) packageName = String(pluginInfo.packageName);
+                    }
+                } catch (err) {
+                    // Плагин недоступен — попробуем взять версию из app-version.json.
+                }
+            }
+            if (!version) {
+                try {
+                    const response = await fetchKbWithTimeout(APP_VERSION_URL, { cache: 'no-store' }, 4000);
+                    if (response && response.ok) {
+                        const data = await response.json();
+                        if (data && typeof data === 'object') {
+                            if (typeof data.version === 'string' && data.version.trim()) version = data.version.trim();
+                            if (data.versionCode !== '' && data.versionCode != null) versionCode = data.versionCode;
+                        }
+                    }
+                } catch (err) {
+                    // app-version.json может отсутствовать — не считаем это ошибкой.
+                }
+            }
+            return {
+                version,
+                versionCode,
+                platform: resolvedPlatform || 'web',
+                isNative: native,
+                packageName
+            };
+        }
+
+        function getAppInfo() {
+            if (state.appInfo) return Promise.resolve(state.appInfo);
+            if (!appInfoPromise) {
+                appInfoPromise = loadAppInfo()
+                    .catch(() => ({
+                        version: '',
+                        versionCode: '',
+                        platform: getCapacitorPlatform(),
+                        isNative: isNativeApp(),
+                        packageName: ''
+                    }))
+                    .then(info => {
+                        state.appInfo = info;
+                        try { applyAppInfoLabels(info); } catch (err) { /* ignore */ }
+                        appInfoPromise = null;
+                        return info;
+                    });
+            }
+            return appInfoPromise;
+        }
+
+        async function openExternalUrl(url) {
+            const target = url || APP_RELEASE_PAGE_URL;
+            if (isNativeApp()) {
+                const plugin = getAppUpdatePlugin();
+                if (plugin && typeof plugin.openUrl === 'function') {
+                    try {
+                        const result = await plugin.openUrl({ url: target });
+                        if (result && result.opened) return true;
+                    } catch (err) { /* fallback to window.open */ }
+                }
+            }
+            try {
+                window.open(target, '_blank', 'noopener');
+                return true;
+            } catch (err) {
+                return false;
+            }
+        }
+
+        function ensureAppReleaseProgressListener(plugin) {
+            if (!plugin || typeof plugin.addListener !== 'function' || state.appReleaseProgressBound) return;
+            state.appReleaseProgressBound = true;
+            try {
+                const handle = plugin.addListener('downloadProgress', (event) => {
+                    if (!state.appReleaseBusy) return;
+                    const data = event || {};
+                    let percent = Number(data.percent);
+                    if (!Number.isFinite(percent)) {
+                        const loaded = Number(data.loaded);
+                        const total = Number(data.total);
+                        percent = total > 0 ? (loaded / total) * 100 : 0;
+                    }
+                    percent = Math.max(0, Math.min(100, Math.round(percent)));
+                    state.appReleasePercent = percent;
+                    const actionLabel = document.getElementById('kbUpdateActionLabel');
+                    if (actionLabel && state.kbBannerMode === 'release' && state.appReleaseBusy) {
+                        actionLabel.textContent = appReleaseDownloadingLabel(percent);
+                    }
+                });
+                if (handle && typeof handle.catch === 'function') handle.catch(() => {});
+            } catch (err) {
+                state.appReleaseProgressBound = false;
+            }
+        }
+
+        async function checkForAppReleaseUpdate(options) {
+            const opts = options || {};
+            const force = opts.force === true;
+            if (!force && typeof navigator !== 'undefined' && navigator.onLine === false) return null;
+            const now = Date.now();
+            if (!force) {
+                const last = Number(storageGet(APP_RELEASE_LAST_CHECK_KEY) || 0);
+                if (Number.isFinite(last) && last > 0 && now - last < getUpdatesCheckIntervalMs()) return null;
+            }
+            storageSet(APP_RELEASE_LAST_CHECK_KEY, String(now));
+            state.appReleaseCheckError = false;
+            try {
+                const response = await fetchKbWithTimeout(
+                    APP_RELEASE_API_URL,
+                    {
+                        cache: 'no-store',
+                        credentials: 'omit',
+                        referrerPolicy: 'no-referrer',
+                        headers: { Accept: 'application/vnd.github+json' }
+                    },
+                    APP_RELEASE_CHECK_TIMEOUT_MS
+                );
+                if (!response || !response.ok) {
+                    state.appReleaseCheckError = true;
+                    return null;
+                }
+                const data = await response.json();
+                if (!data || typeof data !== 'object' || Array.isArray(data) || data.draft || data.prerelease) {
+                    return null;
+                }
+                const tagName = typeof data.tag_name === 'string' ? data.tag_name.trim() : '';
+                const version = tagName.replace(/^[vV]/, '');
+                if (!/^\d+(\.\d+){0,3}$/.test(version)) return null;
+                const info = await getAppInfo();
+                if (compareVersions(version, info.version) <= 0) {
+                    state.appReleaseInfo = null;
+                    if (state.kbBannerMode === 'release' && !state.appReleaseBusy) hideUpdateBanner();
+                    return null;
+                }
+                const htmlUrl = typeof data.html_url === 'string' && data.html_url ? data.html_url : APP_RELEASE_PAGE_URL;
+                let assetUrl = '';
+                let assetName = '';
+                const assets = Array.isArray(data.assets) ? data.assets : [];
+                for (const asset of assets) {
+                    if (asset && asset.name === APP_RELEASE_ASSET_NAME
+                        && typeof asset.browser_download_url === 'string' && asset.browser_download_url) {
+                        assetUrl = asset.browser_download_url;
+                        assetName = asset.name;
+                        break;
+                    }
+                }
+                if (!assetUrl) {
+                    assetUrl = htmlUrl;
+                    assetName = '';
+                }
+                const release = {
+                    version,
+                    tagName,
+                    htmlUrl,
+                    notes: typeof data.body === 'string' ? data.body : '',
+                    assetUrl,
+                    assetName
+                };
+                state.appReleaseInfo = release;
+                const dismissedVersion = storageGet(APP_UPDATE_DISMISSED_KEY) || '';
+                const canShow = force || dismissedVersion !== version;
+                if (canShow && !state.appReleaseBusy) {
+                    if (force || !state.kbBannerMode || state.kbBannerMode === 'release') {
+                        showUpdateBanner('release', version);
+                    }
+                }
+                return release;
+            } catch (err) {
+                state.appReleaseCheckError = true;
+                return null;
+            }
+        }
+
+        async function startAppReleaseUpdate() {
+            const release = state.appReleaseInfo;
+            if (!release || !release.version) return { status: 'no_release' };
+            if (state.appReleaseBusy) return { status: 'busy' };
+            const plugin = getAppUpdatePlugin();
+            const canDirectInstall = isAndroidNative()
+                && plugin
+                && typeof plugin.downloadAndInstall === 'function'
+                && !!release.assetName
+                && !!release.assetUrl;
+            if (canDirectInstall) {
+                ensureAppReleaseProgressListener(plugin);
+                const errorEl = document.getElementById('kbUpdateError');
+                if (errorEl) { errorEl.textContent = ''; errorEl.classList.add('hidden'); }
+                setAppReleaseBannerBusy(true, 0);
+                try {
+                    const result = await plugin.downloadAndInstall({
+                        url: release.assetUrl,
+                        fileName: release.assetName
+                    });
+                    const status = result && result.status;
+                    if (status === 'installer_opened') {
+                        setAppReleaseBannerBusy(false, 100);
+                        hideUpdateBanner();
+                        return result;
+                    }
+                    if (status === 'permission_required') {
+                        setAppReleaseBannerBusy(false);
+                        showKbUpdateError(releaseText('permissionRequired'));
+                        return result;
+                    }
+                    setAppReleaseBannerBusy(false);
+                    await openExternalUrl(release.htmlUrl);
+                    hideUpdateBanner();
+                    return result || { status: 'unsupported' };
+                } catch (err) {
+                    setAppReleaseBannerBusy(false);
+                    showKbUpdateError(releaseText('downloadError'));
+                    return { status: 'error' };
+                }
+            }
+            await openExternalUrl(release.htmlUrl);
+            hideUpdateBanner();
+            return { status: 'opened_external' };
+        }
+
+        // ------------------------------------------------------------------
+        // Модальное окно «О приложении»
+        // ------------------------------------------------------------------
+        function openAboutModal() {
+            const aboutModal = document.getElementById('aboutModal');
+            if (!aboutModal) return;
+            const statusEl = document.getElementById('aboutUpdateStatus');
+            if (statusEl) {
+                statusEl.textContent = '';
+                statusEl.classList.add('hidden');
+            }
+            if (state.appInfo) updateAboutInfoView(state.appInfo);
+            aboutModal.classList.remove('hidden');
+            aboutModal.classList.add('flex');
+            if (!state.appInfo) {
+                getAppInfo().then(info => updateAboutInfoView(info)).catch(() => {});
+            }
+        }
+
+        function closeAboutModal() {
+            const aboutModal = document.getElementById('aboutModal');
+            if (!aboutModal) return;
+            aboutModal.classList.add('hidden');
+            aboutModal.classList.remove('flex');
+        }
+
+        async function handleAboutCheckUpdate() {
+            if (state.appReleaseCheckBusy) return;
+            const btn = document.getElementById('aboutCheckBtn');
+            const statusEl = document.getElementById('aboutUpdateStatus');
+            state.appReleaseCheckBusy = true;
+            if (btn) btn.disabled = true;
+            if (statusEl) {
+                statusEl.textContent = typographText(releaseText('checking'));
+                statusEl.classList.remove('hidden');
+            }
+            try {
+                const release = await checkForAppReleaseUpdate({ force: true });
+                const info = state.appInfo || await getAppInfo();
+                if (statusEl) {
+                    if (state.appReleaseCheckError) {
+                        statusEl.textContent = typographText(releaseText('checkError'));
+                    } else if (release && release.version) {
+                        statusEl.textContent = typographText(fmt(releaseText('availableStatus'), { version: release.version }));
+                    } else {
+                        statusEl.textContent = typographText(fmt(releaseText('upToDate'), { version: info.version || '—' }));
+                    }
+                    statusEl.classList.remove('hidden');
+                }
+            } catch (err) {
+                if (statusEl) {
+                    statusEl.textContent = typographText(releaseText('checkError'));
+                    statusEl.classList.remove('hidden');
+                }
+            } finally {
+                state.appReleaseCheckBusy = false;
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        function initAboutModalUi() {
+            const aboutModal = document.getElementById('aboutModal');
+            if (!aboutModal) return;
+            const closeBtn = document.getElementById('aboutModalClose');
+            const closeFooterBtn = document.getElementById('aboutCloseBtn');
+            const checkBtn = document.getElementById('aboutCheckBtn');
+            const githubBtn = document.getElementById('aboutGithubBtn');
+            if (closeBtn) closeBtn.addEventListener('click', closeAboutModal);
+            if (closeFooterBtn) closeFooterBtn.addEventListener('click', closeAboutModal);
+            aboutModal.addEventListener('click', (e) => {
+                if (e.target === aboutModal) closeAboutModal();
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && !aboutModal.classList.contains('hidden')) closeAboutModal();
+            });
+            if (checkBtn) checkBtn.addEventListener('click', handleAboutCheckUpdate);
+            if (githubBtn) githubBtn.addEventListener('click', () => { openExternalUrl(APP_RELEASE_PAGE_URL); });
         }
 
         // ------------------------------------------------------------------
@@ -4588,6 +5137,11 @@
             const appPlugin = cap.Plugins && cap.Plugins.App;
             if (!appPlugin || typeof appPlugin.addListener !== 'function') return;
             appPlugin.addListener('backButton', () => {
+                const aboutModal = document.getElementById('aboutModal');
+                if (aboutModal && !aboutModal.classList.contains('hidden')) {
+                    closeAboutModal();
+                    return;
+                }
                 if (!modal.classList.contains('hidden')) {
                     closeModalHandler();
                     return;
@@ -4625,12 +5179,16 @@
             initPolicyPage();
             initCapacitorIntegration();
             initKnowledgeBaseUi();
+            initAboutModalUi();
+            getAppInfo().catch(() => {});
             loadDatabase();
             initMap();
             // Координаты (широта/долгота) обновляются автоматически при запуске/перезагрузке
             updateGeo();
             // Фоновая проверка обновлений базы знаний и service worker (не блокирует запуск)
-            setTimeout(() => runUpdateChecks(false), 1500);
+            setTimeout(() => runUpdateChecks(false, { skipAppRelease: true }), 1500);
+            // Проверка обновлений приложения по GitHub Releases — чуть позже, чтобы не мешать запуску
+            setTimeout(() => checkForAppReleaseUpdate({ force: false }), 2500);
             setInterval(() => {
                 if (typeof document === 'undefined' || document.visibilityState === 'visible') runUpdateChecks(false);
             }, 6 * 60 * 60 * 1000);
@@ -4660,6 +5218,30 @@
                 bannerVersion: state.kbBannerVersion,
                 busy: state.kbUpdateBusy
             })
+        };
+
+        window.GaiAppUpdate = {
+            getInfo: () => getAppInfo(),
+            check: (opts) => checkForAppReleaseUpdate(opts || {}),
+            startUpdate: () => startAppReleaseUpdate(),
+            openAbout: () => openAboutModal(),
+            getState: () => {
+                const info = state.appInfo ? Object.assign({}, state.appInfo) : null;
+                const release = state.appReleaseInfo ? Object.assign({}, state.appReleaseInfo) : null;
+                return {
+                    info,
+                    appInfo: info,
+                    release,
+                    bannerMode: state.kbBannerMode,
+                    bannerVersion: state.kbBannerVersion,
+                    busy: state.appReleaseBusy,
+                    percent: state.appReleasePercent,
+                    checking: state.appReleaseCheckBusy,
+                    checkError: state.appReleaseCheckError,
+                    dismissedVersion: storageGet(APP_UPDATE_DISMISSED_KEY) || '',
+                    lastCheckAt: Number(storageGet(APP_RELEASE_LAST_CHECK_KEY) || 0)
+                };
+            }
         };
 
         // Регистрация service worker (только в безопасном контексте: Capacitor/localhost/https)
