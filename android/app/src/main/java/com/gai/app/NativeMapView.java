@@ -107,6 +107,26 @@ public class NativeMapView extends View {
     private static final int REMOTE_TILE_TRIM_INTERVAL = 64;
     private static final long LOCAL_TILE_FAILURE_RETRY_MS = 8000L;
     private static final long REMOTE_TILE_FAILURE_RETRY_MS = 5000L;
+    // Google-подобная палитра для удалённых тайлов: OSM Carto (tile.openstreetmap.de)
+    // перекрашивается на устройстве в палитру локальных тайлов OpenFreeMap Bright,
+    // чтобы карта выглядела единообразно на всех зумах, включая удалённые тайлы.
+    private static final int[] REMOTE_STYLE_SRC = {
+            0xF2EFE9, 0xAAD3DF, 0xADD19E, 0xC9E1BF, 0xCDEBB0, 0xC8FACC, 0xC8D7AB, 0xAEDFA3,
+            0xE0DFDF, 0xDDDDDD, 0xEBDBE8, 0xFFD6D1, 0xF2DAD9, 0xD9D0C9, 0xB8B8B8,
+            0xE892A2, 0xDC2A67, 0xF9B29C, 0xC84E2F, 0xFCD6A4, 0xA06B00, 0xF7FABF, 0x707D05, 0x8F8F8F,
+            0xBBBBBB, 0xF0CA00, 0xFFFFFF, 0x999999, 0xAAAAAA, 0x787878, 0x666666, 0x444444,
+            0x222222, 0x000000, 0x777777, 0x8D618B, 0x845283, 0xA37DA1, 0x888888,
+            0xFF5555, 0xD40000, 0xAC39AC
+    };
+    private static final int[] REMOTE_STYLE_DST = {
+            0xF6F5F5, 0x90DAEE, 0xC9EFD7, 0xD6F0E2, 0xC9EFD7, 0xC9EFD7, 0xC9EFD7, 0xC9EFD7,
+            0xF4F1EC, 0xF4F1EC, 0xF4F1EC, 0xF4F1EC, 0xF4F1EC, 0xE9E7E2, 0xDFDDD8,
+            0xFCD68A, 0xD9C58F, 0xFDE293, 0xD9C58F, 0xFFFFFF, 0xD4DDE5, 0xFFFFFF, 0xD4DDE5, 0xD4DDE5,
+            0xD4DDE5, 0xFDE293, 0xFFFFFF, 0xC9C4BB, 0xC9C4BB, 0x80868B, 0x5F6368, 0x5F6368,
+            0x202124, 0x202124, 0x5F6368, 0xB9B4AB, 0xB9B4AB, 0xB9B4AB, 0xC9C4BB,
+            0xE0A0A0, 0xC96B6B, 0xB9A0C9
+    };
+    private static final double REMOTE_STYLE_RADIUS2 = 120.0 * 120.0;
     private final Object remoteTileCacheLock = new Object();
     private int remoteTileWritesUntilTrim = 1;
 
@@ -940,10 +960,14 @@ public class NativeMapView extends View {
     /**
      * Нужен ли ещё удалённый тайл текущему виду. Устаревшие запросы (после зума/пана)
      * пропускаются, чтобы не занимать сетевые потоки и не копить очередь.
+     * Проверяем только попадание в текущую область просмотра (с запасом) и допустимый
+     * диапазон уровней — без строгого равенства уровню зума, иначе при анимации зума
+     * запросы бесконечно отменяются/перезапрашиваются и загрузка "зависает".
      */
     private boolean isRemoteStillWanted(int level, int x, int y) {
         if (!isRemoteEligible(level, x, y)) return false;
-        if (level != currentTargetLevel()) return false;
+        int target = currentTargetLevel();
+        if (Math.abs(level - target) > 2) return false;
         float vw = viewportW, vh = viewportH;
         if (vw <= 0f || vh <= 0f) return true;
         double scale = Math.pow(2.0, zoom - level);
@@ -971,10 +995,80 @@ public class NativeMapView extends View {
     private File remoteTileFile(int level, int x, int y) {
         File base = remoteTileDir;
         if (base == null) {
-            base = new File(getContext().getFilesDir(), "map-tiles-v2");
+            base = new File(getContext().getFilesDir(), "map-tiles-v3");
             remoteTileDir = base;
         }
         return new File(new File(new File(base, String.valueOf(level)), String.valueOf(x)), y + ".png");
+    }
+
+    /**
+     * Перекрашивает цвет OSM Carto в Google-подобную палитру: обратно-взвешенная
+     * интерполяция по опорным цветам (p=8). Точные цвета палитры заменяются точно,
+     * сглаженные края и подписи получают смесь целевых цветов.
+     */
+    private static int restyleRemoteRgb(int rgb, HashMap<Integer, Integer> memo) {
+        Integer cached = memo.get(rgb);
+        if (cached != null) return cached;
+        int r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
+        double numR = 0.0, numG = 0.0, numB = 0.0, den = 0.0;
+        double bestDist = Double.MAX_VALUE;
+        int bestRgb = rgb;
+        for (int i = 0; i < REMOTE_STYLE_SRC.length; i++) {
+            int s = REMOTE_STYLE_SRC[i];
+            int dr = r - ((s >> 16) & 0xFF);
+            int dg = g - ((s >> 8) & 0xFF);
+            int db = b - (s & 0xFF);
+            int d2 = dr * dr + dg * dg + db * db;
+            if (d2 == 0) {
+                int exact = REMOTE_STYLE_DST[i];
+                memo.put(rgb, exact);
+                return exact;
+            }
+            if (d2 < bestDist) {
+                bestDist = d2;
+                bestRgb = REMOTE_STYLE_DST[i];
+            }
+            if (d2 > REMOTE_STYLE_RADIUS2) continue;
+            double inv = 1.0 / d2;
+            double w = inv * inv * inv * inv;
+            int t = REMOTE_STYLE_DST[i];
+            numR += w * ((t >> 16) & 0xFF);
+            numG += w * ((t >> 8) & 0xFF);
+            numB += w * (t & 0xFF);
+            den += w;
+        }
+        int out;
+        if (den <= 0.0) {
+            out = bestRgb;
+        } else {
+            int nr = (int) Math.round(numR / den);
+            int ng = (int) Math.round(numG / den);
+            int nb = (int) Math.round(numB / den);
+            nr = Math.max(0, Math.min(255, nr));
+            ng = Math.max(0, Math.min(255, ng));
+            nb = Math.max(0, Math.min(255, nb));
+            out = (nr << 16) | (ng << 8) | nb;
+        }
+        memo.put(rgb, out);
+        return out;
+    }
+
+    private static Bitmap restyleRemoteTile(Bitmap src) {
+        if (src == null) return null;
+        int w = src.getWidth();
+        int h = src.getHeight();
+        if (w <= 0 || h <= 0) return src;
+        int[] px = new int[w * h];
+        src.getPixels(px, 0, w, 0, 0, w, h);
+        HashMap<Integer, Integer> memo = new HashMap<>(4096);
+        for (int i = 0; i < px.length; i++) {
+            int color = px[i];
+            int mapped = restyleRemoteRgb(color & 0x00FFFFFF, memo);
+            px[i] = (color & 0xFF000000) | mapped;
+        }
+        Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        out.setPixels(px, 0, w, 0, 0, w, h);
+        return out;
     }
 
     private boolean hasRequestableRemote(int level, int x, int y) {
@@ -1020,22 +1114,29 @@ public class NativeMapView extends View {
                 } else {
                     byte[] data = downloadRemoteTile(level, x, y);
                     if (data != null && data.length > 0) {
-                        try {
-                            File parent = file.getParentFile();
-                            if (parent != null) parent.mkdirs();
-                            File tmp = new File(file.getAbsolutePath() + ".part");
-                            try (FileOutputStream out = new FileOutputStream(tmp)) {
-                                out.write(data);
+                        Bitmap raw = BitmapFactory.decodeByteArray(data, 0, data.length);
+                        if (raw != null) {
+                            // Сразу приводим цветовую схему OSM Carto к Google-подобной
+                            // палитре и сохраняем в кэш уже тонированный PNG.
+                            Bitmap styled = restyleRemoteTile(raw);
+                            if (styled != null && styled != raw) raw.recycle();
+                            bmp = styled != null ? styled : raw;
+                            try {
+                                File parent = file.getParentFile();
+                                if (parent != null) parent.mkdirs();
+                                File tmp = new File(file.getAbsolutePath() + ".part");
+                                try (FileOutputStream out = new FileOutputStream(tmp)) {
+                                    bmp.compress(Bitmap.CompressFormat.PNG, 100, out);
+                                }
+                                if (!tmp.renameTo(file)) {
+                                    if (file.exists()) file.delete();
+                                    if (!tmp.renameTo(file)) tmp.delete();
+                                }
+                                maybeTrimRemoteTileCache();
+                            } catch (Exception ignored) {
+                                // decode from memory even if disk write failed
                             }
-                            if (!tmp.renameTo(file)) {
-                                if (file.exists()) file.delete();
-                                if (!tmp.renameTo(file)) tmp.delete();
-                            }
-                            maybeTrimRemoteTileCache();
-                        } catch (Exception ignored) {
-                            // decode from memory even if disk write failed
                         }
-                        bmp = BitmapFactory.decodeByteArray(data, 0, data.length);
                     }
                 }
             }
@@ -1048,9 +1149,9 @@ public class NativeMapView extends View {
                     return;
                 }
                 if (wasSkipped) {
-                    // Запрос устарел (зум/пан изменились) — не штрафуем тайл таймаутом,
-                    // просто перерисуем, чтобы актуальный вид при необходимости запросил его снова.
-                    invalidate();
+                    // Запрос устарел (зум/пан изменились) — не штрафуем тайл таймаутом.
+                    // Не вызываем invalidate(), иначе при анимации зума получится цикл
+                    // запрос->skip->invalidate->запрос и карта будет грузиться очень медленно.
                     return;
                 }
                 if (result != null) {

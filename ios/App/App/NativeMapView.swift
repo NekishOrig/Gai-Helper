@@ -83,12 +83,31 @@ final class NativeMapView: UIView {
         let fm = FileManager.default
         let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        return base.appendingPathComponent("GaiMapTilesV2", isDirectory: true)
+        return base.appendingPathComponent("GaiMapTilesV3", isDirectory: true)
     }()
     // Ограничение дискового кэша удалённых тайлов: как в SW (6000 файлов), плюс лимит по объёму.
     private static let remoteTileCacheMaxFiles = 6000
     private static let remoteTileCacheMaxBytes: Int64 = 300 * 1024 * 1024
     private static let remoteTileTrimInterval = 64
+    // Google-подобная палитра для удалённых тайлов: OSM Carto (tile.openstreetmap.de)
+    // перекрашивается на устройстве в палитру локальных тайлов OpenFreeMap Bright.
+    private static let remoteStyleSrc: [Int] = [
+        0xF2EFE9, 0xAAD3DF, 0xADD19E, 0xC9E1BF, 0xCDEBB0, 0xC8FACC, 0xC8D7AB, 0xAEDFA3,
+        0xE0DFDF, 0xDDDDDD, 0xEBDBE8, 0xFFD6D1, 0xF2DAD9, 0xD9D0C9, 0xB8B8B8,
+        0xE892A2, 0xDC2A67, 0xF9B29C, 0xC84E2F, 0xFCD6A4, 0xA06B00, 0xF7FABF, 0x707D05, 0x8F8F8F,
+        0xBBBBBB, 0xF0CA00, 0xFFFFFF, 0x999999, 0xAAAAAA, 0x787878, 0x666666, 0x444444,
+        0x222222, 0x000000, 0x777777, 0x8D618B, 0x845283, 0xA37DA1, 0x888888,
+        0xFF5555, 0xD40000, 0xAC39AC
+    ]
+    private static let remoteStyleDst: [Int] = [
+        0xF6F5F5, 0x90DAEE, 0xC9EFD7, 0xD6F0E2, 0xC9EFD7, 0xC9EFD7, 0xC9EFD7, 0xC9EFD7,
+        0xF4F1EC, 0xF4F1EC, 0xF4F1EC, 0xF4F1EC, 0xF4F1EC, 0xE9E7E2, 0xDFDDD8,
+        0xFCD68A, 0xD9C58F, 0xFDE293, 0xD9C58F, 0xFFFFFF, 0xD4DDE5, 0xFFFFFF, 0xD4DDE5, 0xD4DDE5,
+        0xD4DDE5, 0xFDE293, 0xFFFFFF, 0xC9C4BB, 0xC9C4BB, 0x80868B, 0x5F6368, 0x5F6368,
+        0x202124, 0x202124, 0x5F6368, 0xB9B4AB, 0xB9B4AB, 0xB9B4AB, 0xC9C4BB,
+        0xE0A0A0, 0xC96B6B, 0xB9A0C9
+    ]
+    private static let remoteStyleRadius2 = 120.0 * 120.0
     private let remoteTileCacheLock = NSLock()
     private var remoteTileWritesUntilTrim = 1
 
@@ -892,6 +911,89 @@ final class NativeMapView: UIView {
         return box.data
     }
 
+    /// Перекрашивает цвет OSM Carto в Google-подобную палитру: обратно-взвешенная
+    /// интерполяция по опорным цветам (p=8), как в Android-версии.
+    private static func restyleRemoteRgb(_ rgb: Int, _ memo: inout [Int: Int]) -> Int {
+        if let cached = memo[rgb] { return cached }
+        let r = (rgb >> 16) & 0xFF
+        let g = (rgb >> 8) & 0xFF
+        let b = rgb & 0xFF
+        var numR = 0.0, numG = 0.0, numB = 0.0, den = 0.0
+        var bestDist = Int.max
+        var bestRgb = rgb
+        for i in 0..<remoteStyleSrc.count {
+            let s = remoteStyleSrc[i]
+            let dr = r - ((s >> 16) & 0xFF)
+            let dg = g - ((s >> 8) & 0xFF)
+            let db = b - (s & 0xFF)
+            let d2 = dr * dr + dg * dg + db * db
+            if d2 == 0 {
+                let exact = remoteStyleDst[i]
+                memo[rgb] = exact
+                return exact
+            }
+            if d2 < bestDist {
+                bestDist = d2
+                bestRgb = remoteStyleDst[i]
+            }
+            if Double(d2) > remoteStyleRadius2 { continue }
+            let inv = 1.0 / Double(d2)
+            let w = inv * inv * inv * inv
+            let t = remoteStyleDst[i]
+            numR += w * Double((t >> 16) & 0xFF)
+            numG += w * Double((t >> 8) & 0xFF)
+            numB += w * Double(t & 0xFF)
+            den += w
+        }
+        let out: Int
+        if den <= 0.0 {
+            out = bestRgb
+        } else {
+            let nr = max(0, min(255, Int((numR / den).rounded())))
+            let ng = max(0, min(255, Int((numG / den).rounded())))
+            let nb = max(0, min(255, Int((numB / den).rounded())))
+            out = (nr << 16) | (ng << 8) | nb
+        }
+        memo[rgb] = out
+        return out
+    }
+
+    private static func restyleRemoteImage(_ image: UIImage) -> UIImage? {
+        guard let cg = image.cgImage else { return nil }
+        let w = cg.width
+        let h = cg.height
+        if w <= 0 || h <= 0 { return image }
+        let bytesPerRow = w * 4
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+        var pixels = [UInt8](repeating: 0, count: h * bytesPerRow)
+        var outImage: UIImage?
+        pixels.withUnsafeMutableBytes { buffer in
+            guard let base = buffer.baseAddress,
+                  let ctx = CGContext(data: base, width: w, height: h, bitsPerComponent: 8,
+                                      bytesPerRow: bytesPerRow, space: colorSpace, bitmapInfo: bitmapInfo) else {
+                return
+            }
+            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+            let bytes = base.assumingMemoryBound(to: UInt8.self)
+            var memo = [Int: Int]()
+            var i = 0
+            let count = w * h * 4
+            while i < count {
+                let rgb = (Int(bytes[i]) << 16) | (Int(bytes[i + 1]) << 8) | Int(bytes[i + 2])
+                let mapped = restyleRemoteRgb(rgb, &memo)
+                bytes[i] = UInt8((mapped >> 16) & 0xFF)
+                bytes[i + 1] = UInt8((mapped >> 8) & 0xFF)
+                bytes[i + 2] = UInt8(mapped & 0xFF)
+                i += 4
+            }
+            if let outCg = ctx.makeImage() {
+                outImage = UIImage(cgImage: outCg, scale: image.scale, orientation: image.orientation)
+            }
+        }
+        return outImage
+    }
+
     private func requestRemoteTile(_ level: Int, _ x: Int, _ y: Int) {
         let key = remoteTileKey(level, x, y)
         if pendingTiles.contains(key) || !isRemoteEligible(level, x, y) { return }
@@ -910,11 +1012,17 @@ final class NativeMapView: UIView {
                 // Продлеваем жизнь часто используемого тайла в дисковом кэше.
                 try? fm.setAttributes([.modificationDate: Date()], ofItemAtPath: file.path)
             } else if let url = URL(string: urlString), let data = Self.fetchRemoteTileData(url) {
-                let dir = file.deletingLastPathComponent()
-                try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
-                try? data.write(to: file, options: .atomic)
-                self?.maybeTrimRemoteTileCache()
-                image = UIImage(data: data)
+                let decoded = UIImage(data: data)
+                let styled = decoded.flatMap { Self.restyleRemoteImage($0) } ?? decoded
+                if let styled = styled {
+                    let dir = file.deletingLastPathComponent()
+                    try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+                    if let png = styled.pngData() {
+                        try? png.write(to: file, options: .atomic)
+                        self?.maybeTrimRemoteTileCache()
+                    }
+                    image = styled
+                }
             }
             DispatchQueue.main.async {
                 guard let self = self else { return }

@@ -47,7 +47,7 @@ npm test               # проверка данных и готовности �
 
 Покрытие — Сургут и окрестности, радиус 250 км. Карта полностью офлайн: GPS-координаты, определение километра и автодороги, масштаб до z17.
 
-© OpenStreetMap contributors (ODbL 1.0); стиль и тайлы — [OpenFreeMap](https://openfreemap.org) Bright. Тайлы Google Maps не используются.
+© OpenStreetMap contributors (ODbL 1.0); стиль и локальные тайлы — [OpenFreeMap](https://openfreemap.org) Bright; удалённые детальные тайлы OpenStreetMap.de (OSM Carto) на устройстве перекрашиваются в ту же Google-подобную палитру. Тайлы Google Maps не используются.
 
 **Если нужно залить карту другого региона/области — пишите в личку на GitHub.**
 

@@ -50,8 +50,10 @@ Gai Helper — памятка сотрудника ГАИ
   Покрытие — Сургут и окрестности, радиус 250 км. Карта полностью офлайн,
   есть GPS-координаты, определение километра и автодороги, масштаб до z17.
   В нативных приложениях карта рисуется нативным слоем, в браузере — web-картой.
-  © OpenStreetMap contributors (ODbL 1.0); стиль и тайлы — OpenFreeMap Bright
-  (https://openfreemap.org). Тайлы Google Maps не используются.
+  © OpenStreetMap contributors (ODbL 1.0); стиль и локальные тайлы — OpenFreeMap
+  Bright (https://openfreemap.org); удалённые детальные тайлы OpenStreetMap.de
+  (OSM Carto) на устройстве перекрашиваются в ту же Google-подобную палитру.
+  Тайлы Google Maps не используются.
 
   Если нужно залить карту другого региона/области — пишите в личку на GitHub.
 

@@ -29,7 +29,7 @@
 
 ## Сторонние ресурсы
 
-- Картографические данные и тайлы: © OpenStreetMap contributors (ODbL 1.0); стиль и векторные тайлы — OpenFreeMap Bright (https://openfreemap.org; палитра приближена к Google Maps, тайлы Google Maps не используются); уточнение через Overpass API.
+- Картографические данные и тайлы: © OpenStreetMap contributors (ODbL 1.0); стиль и локальные тайлы — OpenFreeMap Bright (https://openfreemap.org); недостающие детальные тайлы вне офлайн-зон загружаются с OpenStreetMap.de (OSM Carto, https://tile.openstreetmap.de) и перекрашиваются на устройстве в ту же Google-подобную палитру; палитра приближена к Google Maps, тайлы Google Maps не используются; уточнение через Overpass API.
 - Проверка полиса: официальный сервис НСИС (`nsis.ru`).
 - Стили и шрифты (Tailwind CSS, MIT; Font Awesome Free, иконки CC BY 4.0 / шрифты SIL OFL 1.1 / код MIT) поставляются локально в составе приложения (`www/assets/vendor/`), без обращения к CDN; интерфейс и офлайн-карта работают без сети. Тексты лицензий — в `www/assets/vendor/*/LICENSE.txt`.
 
