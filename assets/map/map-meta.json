@@ -67,7 +67,7 @@
       "highways": "#fde293",
       "labels": "#202124 / #5f6368"
     },
-    "note": "Стиль не является официальным стилем Google Maps; это открытая стилизация на данных OpenStreetMap. Полный набор изменений палитры хранится в scripts/build_map_tiles.py."
+    "note": "Стиль не является официальным стилем Google Maps; это открытая стилизация на данных OpenStreetMap. Полный набор изменений палитры хранится в scripts/build_map_tiles.py. Удалённые тайлы OSM Carto (tile.openstreetmap.de) перекрашиваются на устройстве в ту же Google-подобную палитру, поэтому карта выглядит единообразно на всех зумах."
   },
   "tiles": {
     "tile_size_px": 256,
@@ -153,16 +153,18 @@
       "min_zoom": 11,
       "max_zoom": 17,
       "url": "https://tile.openstreetmap.de/{z}/{x}/{y}.png",
-      "source": "OpenStreetMap.de",
+      "source": "OpenStreetMap.de (OSM Carto) + Google-подобная палитра (перекраска на устройстве)",
       "attribution": "© OpenStreetMap contributors (ODbL 1.0)",
       "cache": "persistent",
-      "note": "Используется только для недостающих детальных тайлов вне встроенных офлайн-зон. Загруженные тайлы кэшируются локально. Ответы с заголовком x-blocked/не-image не принимаются."
+      "style": "googlelike",
+      "restyled_on_device": true,
+      "note": "Используется только для недостающих детальных тайлов вне встроенных офлайн-зон. Тайлы OSM Carto (tile.openstreetmap.de) при получении перекрашиваются на устройстве (Android/iOS — Canvas/Bitmap, web — canvas) в Google-подобную палитру локальных тайлов OpenFreeMap Bright и кэшируются уже в тонированном виде: стиль единый на всех зумах. Ответы с заголовком x-blocked/не-image не принимаются."
     }
   },
-  "attribution": "© OpenStreetMap contributors (ODbL 1.0); стиль — OpenFreeMap Bright (Google-подобное оформление)",
+  "attribution": "© OpenStreetMap contributors (ODbL 1.0); стиль — OpenFreeMap Bright и OSM Carto в Google-подобной палитре",
   "license": {
     "map_data": "Open Database License (ODbL) 1.0 — OpenStreetMap (https://www.openstreetmap.org/copyright)",
-    "map_style": "OpenFreeMap Bright (https://openfreemap.org, открытый стиль на данных OpenStreetMap); палитра доработана в scripts/build_map_tiles.py",
+    "map_style": "OpenFreeMap Bright (https://openfreemap.org, открытый стиль на данных OpenStreetMap); палитра доработана в scripts/build_map_tiles.py; удалённые тайлы OpenStreetMap.de (OSM Carto) тонируются на устройстве в ту же палитру",
     "google_maps": "Тайлы Google Maps не используются: их условия запрещают массовое скачивание, кэширование и офлайн-использование."
   },
   "offline": true

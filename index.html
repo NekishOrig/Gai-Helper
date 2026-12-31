@@ -2582,6 +2582,117 @@
             return img;
         }
 
+        // Google-подобная палитра для удалённых тайлов: OSM Carto (tile.openstreetmap.de)
+        // перекрашивается в браузере (canvas) в палитру локальных тайлов OpenFreeMap Bright,
+        // чтобы карта выглядела единообразно на всех зумах, включая удалённые тайлы.
+        const REMOTE_STYLE_SRC = [0xf2efe9, 0xaad3df, 0xadd19e, 0xc9e1bf, 0xcdebb0, 0xc8facc, 0xc8d7ab, 0xaedfa3, 0xe0dfdf, 0xdddddd, 0xebdbe8, 0xffd6d1, 0xf2dad9, 0xd9d0c9, 0xb8b8b8, 0xe892a2, 0xdc2a67, 0xf9b29c, 0xc84e2f, 0xfcd6a4, 0xa06b00, 0xf7fabf, 0x707d05, 0x8f8f8f, 0xbbbbbb, 0xf0ca00, 0xffffff, 0x999999, 0xaaaaaa, 0x787878, 0x666666, 0x444444, 0x222222, 0x000000, 0x777777, 0x8d618b, 0x845283, 0xa37da1, 0x888888, 0xff5555, 0xd40000, 0xac39ac];
+        const REMOTE_STYLE_DST = [0xf6f5f5, 0x90daee, 0xc9efd7, 0xd6f0e2, 0xc9efd7, 0xc9efd7, 0xc9efd7, 0xc9efd7, 0xf4f1ec, 0xf4f1ec, 0xf4f1ec, 0xf4f1ec, 0xf4f1ec, 0xe9e7e2, 0xdfddd8, 0xfcd68a, 0xd9c58f, 0xfde293, 0xd9c58f, 0xffffff, 0xd4dde5, 0xffffff, 0xd4dde5, 0xd4dde5, 0xd4dde5, 0xfde293, 0xffffff, 0xc9c4bb, 0xc9c4bb, 0x80868b, 0x5f6368, 0x5f6368, 0x202124, 0x202124, 0x5f6368, 0xb9b4ab, 0xb9b4ab, 0xb9b4ab, 0xc9c4bb, 0xe0a0a0, 0xc96b6b, 0xb9a0c9];
+        const REMOTE_STYLE_RADIUS2 = 120 * 120;
+        const remoteStyleMemo = new Map();
+        function restyleRemoteRgb(rgb) {
+            const cached = remoteStyleMemo.get(rgb);
+            if (cached !== undefined) return cached;
+            const r = (rgb >> 16) & 0xff, g = (rgb >> 8) & 0xff, b = rgb & 0xff;
+            let numR = 0, numG = 0, numB = 0, den = 0;
+            let bestDist = Infinity, bestRgb = rgb;
+            for (let i = 0; i < REMOTE_STYLE_SRC.length; i++) {
+                const s = REMOTE_STYLE_SRC[i];
+                const dr = r - ((s >> 16) & 0xff);
+                const dg = g - ((s >> 8) & 0xff);
+                const db = b - (s & 0xff);
+                const d2 = dr * dr + dg * dg + db * db;
+                if (d2 === 0) {
+                    const exact = REMOTE_STYLE_DST[i];
+                    remoteStyleMemo.set(rgb, exact);
+                    return exact;
+                }
+                if (d2 < bestDist) { bestDist = d2; bestRgb = REMOTE_STYLE_DST[i]; }
+                if (d2 > REMOTE_STYLE_RADIUS2) continue;
+                const inv = 1 / d2;
+                const w = inv * inv * inv * inv;
+                const t = REMOTE_STYLE_DST[i];
+                numR += w * ((t >> 16) & 0xff);
+                numG += w * ((t >> 8) & 0xff);
+                numB += w * (t & 0xff);
+                den += w;
+            }
+            let out;
+            if (den <= 0) out = bestRgb;
+            else {
+                const nr = Math.max(0, Math.min(255, Math.round(numR / den)));
+                const ng = Math.max(0, Math.min(255, Math.round(numG / den)));
+                const nb = Math.max(0, Math.min(255, Math.round(numB / den)));
+                out = (nr << 16) | (ng << 8) | nb;
+            }
+            remoteStyleMemo.set(rgb, out);
+            return out;
+        }
+
+        const REMOTE_STYLED_TILE_LIMIT = 400;
+        const remoteStyledTiles = new Map();
+        function styleRemoteTileInto(img, url) {
+            img.dataset.remoteStyledSrc = url;
+            const cached = remoteStyledTiles.get(url);
+            if (cached) {
+                img.src = cached;
+                return;
+            }
+            const raw = new Image();
+            raw.crossOrigin = 'anonymous';
+            raw.decoding = 'async';
+            const fallback = () => {
+                try { if (img.dataset.remoteStyledSrc === url) img.src = url; } catch (err) { /* ignore */ }
+            };
+            raw.onload = () => {
+                try {
+                    const w = raw.naturalWidth || 256;
+                    const h = raw.naturalHeight || 256;
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                    if (!ctx) { fallback(); return; }
+                    ctx.drawImage(raw, 0, 0, w, h);
+                    const imageData = ctx.getImageData(0, 0, w, h);
+                    const data = imageData.data;
+                    for (let i = 0; i < data.length; i += 4) {
+                        const rgb = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+                        let mapped = remoteStyleMemo.get(rgb);
+                        if (mapped === undefined) mapped = restyleRemoteRgb(rgb);
+                        data[i] = (mapped >> 16) & 0xff;
+                        data[i + 1] = (mapped >> 8) & 0xff;
+                        data[i + 2] = mapped & 0xff;
+                    }
+                    ctx.putImageData(imageData, 0, 0);
+                    const finish = (styledUrl) => {
+                        remoteStyledTiles.set(url, styledUrl);
+                        while (remoteStyledTiles.size > REMOTE_STYLED_TILE_LIMIT) {
+                            const oldestKey = remoteStyledTiles.keys().next().value;
+                            const oldestUrl = remoteStyledTiles.get(oldestKey);
+                            remoteStyledTiles.delete(oldestKey);
+                            try { if (oldestUrl && oldestUrl.startsWith('blob:')) URL.revokeObjectURL(oldestUrl); } catch (err) { /* ignore */ }
+                        }
+                        if (img.dataset.remoteStyledSrc === url) img.src = styledUrl;
+                    };
+                    if (typeof canvas.toBlob === 'function') {
+                        canvas.toBlob(blob => {
+                            if (blob) {
+                                try { finish(URL.createObjectURL(blob)); } catch (err) { fallback(); }
+                            } else {
+                                fallback();
+                            }
+                        }, 'image/png');
+                    } else {
+                        finish(canvas.toDataURL('image/png'));
+                    }
+                } catch (err) {
+                    fallback();
+                }
+            };
+            raw.onerror = fallback;
+            raw.src = url;
+        }
+
         // Заранее подгружаем и декодируем тайлы текущей и следующих зумов,
         // чтобы при приближении/сдвиге карта не показывала «мыло» обзорного слоя.
         function preloadMapTilesAround(z, center, w, h) {
@@ -2656,10 +2767,14 @@
             needed.forEach((info, domKey) => {
                 let img = tiles.get(domKey);
                 if (!img) {
-                    img = takePreloadedMapImage(info.source.url);
+                    img = info.source.remote ? null : takePreloadedMapImage(info.source.url);
                     if (!img) {
                         img = new Image();
-                        img.src = info.source.url;
+                        if (info.source.remote) {
+                            styleRemoteTileInto(img, info.source.url);
+                        } else {
+                            img.src = info.source.url;
+                        }
                     }
                     img.alt = '';
                     img.draggable = false;
