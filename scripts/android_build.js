@@ -58,13 +58,58 @@ function gradle(args) {
   return run('./gradlew', args, { cwd: ANDROID_DIR });
 }
 
+function readPropertiesFile(file) {
+  const props = {};
+  if (!fs.existsSync(file)) return props;
+  for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith(';')) continue;
+    const idx = trimmed.indexOf('=');
+    if (idx <= 0) continue;
+    props[trimmed.slice(0, idx).trim()] = trimmed.slice(idx + 1).trim();
+  }
+  return props;
+}
+
+function getSigningConfig() {
+  const env = {
+    path: process.env.RELEASE_KEYSTORE_PATH || '',
+    storePassword: process.env.RELEASE_KEYSTORE_PASSWORD || '',
+    alias: process.env.RELEASE_KEY_ALIAS || '',
+    keyPassword: process.env.RELEASE_KEY_PASSWORD || '',
+  };
+  if (env.path && env.storePassword && env.alias && env.keyPassword) return env;
+  const home = process.env.USERPROFILE || process.env.HOME || '';
+  const candidates = [
+    path.join(home, 'keys', 'gai-helper-release.properties'),
+    path.join(home, '.gai-helper', 'release-signing.properties'),
+  ];
+  for (const file of candidates) {
+    if (!fs.existsSync(file)) continue;
+    const p = readPropertiesFile(file);
+    const cfg = {
+      path: env.path || p.RELEASE_KEYSTORE_PATH || '',
+      storePassword: env.storePassword || p.RELEASE_KEYSTORE_PASSWORD || '',
+      alias: env.alias || p.RELEASE_KEY_ALIAS || '',
+      keyPassword: env.keyPassword || p.RELEASE_KEY_PASSWORD || '',
+    };
+    if (cfg.path && cfg.storePassword && cfg.alias && cfg.keyPassword) return cfg;
+  }
+  return null;
+}
+
 function hasReleaseSigning() {
-  return Boolean(
-    process.env.RELEASE_KEYSTORE_PATH &&
-      process.env.RELEASE_KEYSTORE_PASSWORD &&
-      process.env.RELEASE_KEY_ALIAS &&
-      process.env.RELEASE_KEY_PASSWORD
-  );
+  return Boolean(getSigningConfig());
+}
+
+function signingGradleArgs(cfg) {
+  if (!cfg) return [];
+  return [
+    `-PRELEASE_KEYSTORE_PATH=${cfg.path}`,
+    `-PRELEASE_KEYSTORE_PASSWORD=${cfg.storePassword}`,
+    `-PRELEASE_KEY_ALIAS=${cfg.alias}`,
+    `-PRELEASE_KEY_PASSWORD=${cfg.keyPassword}`,
+  ];
 }
 
 function readGradleProps() {
@@ -182,7 +227,8 @@ function main() {
     warnUnsigned();
     const code = capSync();
     if (code) return code;
-    const g = gradle([cmd === 'bundle' ? 'bundleRelease' : 'assembleRelease']);
+    const signingArgs = signingGradleArgs(getSigningConfig());
+    const g = gradle([cmd === 'bundle' ? 'bundleRelease' : 'assembleRelease', ...signingArgs]);
     if (!g) renameApk(cmd);
     if (!g) printOutputs(cmd);
     return g;

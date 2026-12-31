@@ -85,9 +85,16 @@ const allowedPerms = new Set([
   'android.permission.INTERNET',
   'android.permission.ACCESS_FINE_LOCATION',
   'android.permission.ACCESS_COARSE_LOCATION',
+  'android.permission.REQUEST_INSTALL_PACKAGES',
 ]);
 check(perms.length > 0, `Android permissions: ${perms.map((p) => p.split('.').pop()).join(', ')}`);
-check(perms.every((p) => allowedPerms.has(p)), 'AndroidManifest: только минимальные разрешения (INTERNET + геолокация)');
+check(perms.every((p) => allowedPerms.has(p)), 'AndroidManifest: минимальные разрешения (INTERNET + геолокация + установка обновлений)');
+check(perms.includes('android.permission.REQUEST_INSTALL_PACKAGES'), 'AndroidManifest: есть REQUEST_INSTALL_PACKAGES');
+check(exists('android/app/src/main/java/com/gai/app/AppUpdatePlugin.java'), 'Android: нативный плагин обновлений AppUpdatePlugin.java');
+check(
+  read('android/app/src/main/java/com/gai/app/MainActivity.java').includes('AppUpdatePlugin.class'),
+  'Android: AppUpdatePlugin зарегистрирован в MainActivity'
+);
 check(perms.includes('android.permission.ACCESS_FINE_LOCATION'), 'AndroidManifest: есть ACCESS_FINE_LOCATION');
 check(perms.includes('android.permission.ACCESS_COARSE_LOCATION'), 'AndroidManifest: есть ACCESS_COARSE_LOCATION');
 
@@ -119,6 +126,23 @@ check(
   'iOS: Swift-файлы нативной карты добавлены в target App (project.pbxproj)'
 );
 check(/MainViewController/.test(read('ios/App/App/SceneDelegate.swift')), 'iOS: SceneDelegate использует MainViewController');
+check(
+  exists('ios/App/App/AppUpdatePlugin.swift') &&
+    pbx.includes('AppUpdatePlugin.swift in Sources') &&
+    read('ios/App/App/MainViewController.swift').includes('AppUpdatePlugin()'),
+  'iOS: плагин обновлений AppUpdatePlugin.swift добавлен в target App'
+);
+
+// --- 2.1. Версия приложения (package.json / app-version.json / Android / iOS) ---
+if (exists('www/app-version.json')) {
+  const appVersion = JSON.parse(read('www/app-version.json'));
+  check(appVersion.version === andVersionName && String(appVersion.versionCode) === String(andVersionCode),
+    `www/app-version.json = ${appVersion.version} (${appVersion.versionCode}) синхронен с Android`);
+  const pkg = JSON.parse(read('package.json'));
+  check(pkg.version === appVersion.version, `package.json version = ${pkg.version} совпадает с app-version.json`);
+} else {
+  errors.push('Нет www/app-version.json');
+}
 check(exists('ios/.gitignore'), 'iOS: .gitignore (public/, DerivedData, xcuserdata игнорируются)');
 
 // --- 4. Иконки и splash ---

@@ -19,6 +19,7 @@
 		A7C4E1B92D3F4A6C8E0B1F02 /* NativeMapPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C4E1B92D3F4A6C8E0B1F01 /* NativeMapPlugin.swift */; };
 		A7C4E1B92D3F4A6C8E0B1F04 /* NativeMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C4E1B92D3F4A6C8E0B1F03 /* NativeMapView.swift */; };
 		A7C4E1B92D3F4A6C8E0B1F06 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C4E1B92D3F4A6C8E0B1F05 /* MainViewController.swift */; };
+		A7C4E1B92D3F4A6C8E0B1F08 /* AppUpdatePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C4E1B92D3F4A6C8E0B1F07 /* AppUpdatePlugin.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -36,6 +37,7 @@
 		A7C4E1B92D3F4A6C8E0B1F01 /* NativeMapPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeMapPlugin.swift; sourceTree = "<group>"; };
 		A7C4E1B92D3F4A6C8E0B1F03 /* NativeMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeMapView.swift; sourceTree = "<group>"; };
 		A7C4E1B92D3F4A6C8E0B1F05 /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
+		A7C4E1B92D3F4A6C8E0B1F07 /* AppUpdatePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppUpdatePlugin.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -74,6 +76,7 @@
 				A7C4E1B92D3F4A6C8E0B1F05 /* MainViewController.swift */,
 				A7C4E1B92D3F4A6C8E0B1F01 /* NativeMapPlugin.swift */,
 				A7C4E1B92D3F4A6C8E0B1F03 /* NativeMapView.swift */,
+				A7C4E1B92D3F4A6C8E0B1F07 /* AppUpdatePlugin.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -172,6 +175,7 @@
 				A7C4E1B92D3F4A6C8E0B1F06 /* MainViewController.swift in Sources */,
 				A7C4E1B92D3F4A6C8E0B1F02 /* NativeMapPlugin.swift in Sources */,
 				A7C4E1B92D3F4A6C8E0B1F04 /* NativeMapView.swift in Sources */,
+				A7C4E1B92D3F4A6C8E0B1F08 /* AppUpdatePlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -312,14 +316,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.0.1;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = com.gai.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -334,14 +338,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.gai.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";

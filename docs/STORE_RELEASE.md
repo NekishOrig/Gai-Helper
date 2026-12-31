@@ -148,6 +148,15 @@ $env:RELEASE_KEY_PASSWORD = "ПАРОЛЬ_ОТ_КЛЮЧА"
 Не записывайте реальные значения в `.env.example`, `gradle.properties` или скрипты.
 В CI используйте GitHub Actions Secrets.
 
+`scripts/android_build.js` (`npm run android:release` / `android:bundle`) дополнительно
+ищет файл `%USERPROFILE%\keys\gai-helper-release.properties` (или
+`~/.gai-helper/release-signing.properties`) с теми же четырьмя ключами
+`RELEASE_KEYSTORE_PATH`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`,
+`RELEASE_KEY_PASSWORD` и сам передаёт их Gradle через `-P...`. Файл и `.jks` лежат
+вне репозитория и в git не попадают. Для GitHub-Releases обновлений **все** публикуемые
+APK должны быть подписаны одним и тем же ключом (иначе Android не установит обновление
+поверх старой версии).
+
 ### 3.5. Сборка AAB для Google Play
 
 ```powershell
@@ -391,3 +400,42 @@ App Store 6.9" и как превью для Play (при требовании �
 6. **iOS-сборка недоступна на Windows.** Проект и ассеты готовы; архив/подпись/загрузка — только на macOS с Xcode и аккаунтом Apple Developer.
 7. **Секреты.** `my-release-key/` в корне пуст и игнорируется; не создавайте там keystore, если не хотите случайно закоммитить (папка в `.gitignore`, но лучше хранить ключи вне репозитория, например `%USERPROFILE%\keys\`).
 8. **Даты/требования магазинов меняются.** Проверяйте актуальные требования Play Console и App Store Connect в момент отправки (минимальные target API, размеры скриншотов, формулировки анкет).
+
+---
+
+## 12. Обновления приложения из GitHub Releases
+
+Пока приложение распространяется только через GitHub, обновление устроено так:
+
+1. При старте (и при возврате в приложение) `www/index.html` тихо запрашивает
+   `https://api.github.com/repos/NekishOrig/Gai-Helper/releases/latest`, сравнивает
+   `tag_name` (например `v1.0.1`) с текущей версией.
+2. Если на GitHub версия новее, внизу появляется баннер «Доступно обновление vX.Y.Z»
+   с кнопками «Обновить» и «Позже». «Позже» запоминает версию и больше не показывает
+   этот баннер (до следующей версии или ручной проверки).
+3. **Android:** кнопка «Обновить» скачивает ассет `Pamyatka-GAI.apk` из релиза во
+   внутренний кэш и открывает системный установщик (native-плагин `AppUpdate`,
+   `REQUEST_INSTALL_PACKAGES`, FileProvider `*.fileprovider`). Android один раз
+   спросит разрешение «Установка неизвестных приложений» для «Памятки ГАИ» — после
+   выдачи разрешения нужно нажать «Обновить» ещё раз. Установка поверх старой версии
+   проходит только если APK подписан тем же ключом.
+4. **iOS:** Apple не разрешает приложению устанавливать IPA самостоятельно, поэтому
+   кнопка открывает страницу релиза на GitHub (а при публикации в App Store —
+   ссылку на магазин/TestFlight).
+5. **Web/PWA:** кнопка открывает страницу релиза на GitHub.
+6. Вручную: «О приложении» (иконка в шапке или ссылка в футере) — текущая версия,
+   сборка, платформа, кнопка «Проверить обновление» и ссылка на релизы.
+
+Чтобы выпустить обновление:
+
+- поднять версию везде одинаково: `package.json`, `www/app-version.json` (и
+  `versionCode`), `android/gradle.properties`, `ios/App/App.xcodeproj/project.pbxproj`,
+  `www/sw.js` (`CACHE_NAME`);
+- `npm run data:versions` (если менялись данные), `npm test`;
+- `npm run android:release` — подписанный release-APK;
+- создать GitHub Release с тегом `vX.Y.Z` и прикрепить `Pamyatka-GAI.apk`
+  (имя ассета обязательно `Pamyatka-GAI.apk`; для iOS — `Pamyatka-GAI-ios-unsigned.ipa`);
+- обновить снапшот-репозиторий и GitHub Pages при необходимости.
+
+Проверка: `curl -s https://api.github.com/repos/NekishOrig/Gai-Helper/releases/latest`
+должен вернуть `tag_name` нового релиза и ассет `Pamyatka-GAI.apk`.

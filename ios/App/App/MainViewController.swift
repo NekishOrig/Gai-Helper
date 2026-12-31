@@ -10,5 +10,6 @@ class MainViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
         bridge?.registerPluginInstance(NativeMapPlugin())
+        bridge?.registerPluginInstance(AppUpdatePlugin())
     }
 }
