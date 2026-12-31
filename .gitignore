@@ -18,7 +18,6 @@ my-release-key
 android/app/release/
 *.apk
 *.aab
-!Памятка ГАИ.apk
 
 # Секреты и локальные env-файлы (не коммитить реальные значения)
 .env
