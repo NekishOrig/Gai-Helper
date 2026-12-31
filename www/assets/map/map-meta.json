@@ -2,6 +2,7 @@
   "id": "surgut-250km",
   "title": "ХМАО-Югра, Сургутский район + 250 км, г. Сургут",
   "file": "surgut-250km-googlelike.png",
+  "file_2x": "surgut-250km-googlelike@2x.webp",
   "format": "PNG",
   "width_px": 2048,
   "height_px": 2048,
@@ -73,6 +74,7 @@
         "name": "region",
         "title": "Регион Сургут +250 км, zoom 10 (офлайн)",
         "path": "./assets/map/tiles/region/{z}/{x}/{y}.png",
+        "path_2x": "./assets/map/tiles@2x/region/{z}/{x}/{y}.webp",
         "source": "OpenFreeMap Bright (Google-подобное оформление), © OpenStreetMap contributors (ODbL 1.0)",
         "downloaded": "2026-12-31",
         "ranges": {
@@ -83,6 +85,7 @@
         "name": "surgut",
         "title": "Сургут и окрестности, zoom 11–17 (офлайн)",
         "path": "./assets/map/tiles/surgut/{z}/{x}/{y}.png",
+        "path_2x": "./assets/map/tiles@2x/surgut/{z}/{x}/{y}.webp",
         "source": "OpenFreeMap Bright (Google-подобное оформление), © OpenStreetMap contributors (ODbL 1.0)",
         "downloaded": "2026-12-31",
         "ranges": {
@@ -97,7 +100,8 @@
       }
     ],
     "offline_tiles_total": 2245,
-    "note": "Все слои карты (обзор z8, регион z10, Сургут z11–z17) отрендерены в едином Google-подобном стиле на основе OpenFreeMap Bright и лежат локально в PNG. Сетевые запросы за тайлами не выполняются: вне детальных зон показывается ближайший офлайн-тайл меньшего зума или обзорная карта z8. Тайлы Google Maps не используются."
+    "hd_tiles_total": 2245,
+    "note": "Все слои карты (обзор z8, регион z10, Сургут z11–z17) отрендерены в едином Google-подобном стиле на основе OpenFreeMap Bright и лежат локально в PNG. Для Android дополнительно собраны чёткие @2x-тайлы 512x512 (WebP) в tiles@2x/ и обзор 4096x4096 @2x; приложение использует их при наличии, а при отсутствии автоматически возвращается к PNG 256x256. Сетевые запросы за тайлами не выполняются: вне детальных зон показывается ближайший офлайн-тайл меньшего зума или обзорная карта z8. Тайлы Google Maps не используются."
   },
   "attribution": "© OpenStreetMap contributors (ODbL 1.0); стиль — OpenFreeMap Bright (Google-подобное оформление)",
   "license": {

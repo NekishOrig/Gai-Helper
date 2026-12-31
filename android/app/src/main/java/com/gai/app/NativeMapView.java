@@ -84,6 +84,7 @@ public class NativeMapView extends View {
     private int overviewZoom = 8;
     private int overviewWidth = 2048, overviewHeight = 2048;
     private String overviewAsset = "public/assets/map/surgut-250km-googlelike.png";
+    private String overviewHdAsset = null;
     private final List<TileSet> tileSets = new ArrayList<>();
     private final HashMap<String, String> tilePaths = new HashMap<>();
     private final HashMap<String, String> hdTilePaths = new HashMap<>();
@@ -242,6 +243,13 @@ public class NativeMapView extends View {
         String file = meta.optString("file", "surgut-250km-googlelike.png");
         if (file == null || file.isEmpty()) file = "surgut-250km-googlelike.png";
         overviewAsset = toAssetPath("assets/map/" + file);
+        String hdFile = meta.optString("file_2x", "");
+        if (hdFile == null || hdFile.isEmpty()) {
+            int dot = file.lastIndexOf('.');
+            hdFile = (dot > 0 ? file.substring(0, dot) : file) + "@2x.webp";
+        }
+        String hdCandidate = toAssetPath("assets/map/" + hdFile);
+        overviewHdAsset = assetFileExists(hdCandidate) ? hdCandidate : null;
 
         JSONObject tiles = meta.optJSONObject("tiles");
         tileSets.clear();
@@ -333,6 +341,15 @@ public class NativeMapView extends View {
         try {
             String[] list = assets.list(dir);
             return list != null && list.length > 0;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private boolean assetFileExists(String path) {
+        if (path == null || path.isEmpty()) return false;
+        try (InputStream in = assets.open(path)) {
+            return true;
         } catch (Exception e) {
             return false;
         }
@@ -729,17 +746,20 @@ public class NativeMapView extends View {
     private void requestOverview() {
         if (overviewBitmap != null || overviewRequested || overviewFailed || overviewAsset == null) return;
         overviewRequested = true;
-        final String path = overviewAsset;
+        final String hdPath = overviewHdAsset;
+        final String basePath = overviewAsset;
         executor.execute(() -> {
-            final Bitmap bmp = decodeAsset(path);
+            Bitmap bmp = hdPath != null ? decodeAsset(hdPath) : null;
+            if (bmp == null) bmp = decodeAsset(basePath);
+            final Bitmap result = bmp;
             mainHandler.post(() -> {
                 overviewRequested = false;
                 if (destroyed) {
-                    if (bmp != null) bmp.recycle();
+                    if (result != null) result.recycle();
                     return;
                 }
-                if (bmp != null) {
-                    overviewBitmap = bmp;
+                if (result != null) {
+                    overviewBitmap = result;
                 } else {
                     overviewFailed = true;
                 }
