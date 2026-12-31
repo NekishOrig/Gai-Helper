@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gai-coap-v26';
+const CACHE_NAME = 'gai-coap-v27';
 const CACHE_PREFIX = 'gai-coap-';
 // Таймаут сети для навигации/данных: на плохой сети быстро переходим на кэш
 const NAV_TIMEOUT_MS = 3500;
