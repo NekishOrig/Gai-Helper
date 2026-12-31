@@ -1,0 +1,379 @@
+{
+  "meta": {
+    "lang": "ru",
+    "title": "Памятка сотрудника ГАИ и ФЗ «О полиции»",
+    "description": "Памятка сотрудника ГАИ: нарушения ПДД (КоАП РФ, УК РФ) и Федеральный закон «О полиции» № 3-ФЗ.",
+    "themeColor": "#1e3a8a"
+  },
+  "updates": {
+    "manifestUrl": "https://raw.githubusercontent.com/NekishOrig/Gai-Helper/main/www/data/versions.json",
+    "checkIntervalHours": 6,
+    "banner": {
+      "kbTitle": "База знаний обновилась",
+      "kbText": "Доступна новая версия базы знаний: {version}.",
+      "updateButton": "Обновить",
+      "laterButton": "Позже",
+      "updating": "Загрузка обновления…",
+      "errorText": "Не удалось загрузить обновление. Попробуйте позже.",
+      "appTitle": "База знаний обновилась",
+      "appText": "Приложение и база знаний обновлены. Перезагрузите, чтобы применить изменения.",
+      "reloadButton": "Перезагрузить",
+      "closeAria": "Скрыть уведомление"
+    }
+  },
+  "shared": {
+    "themeToggle": "Переключить тему",
+    "footerLeft": "Памятка сотрудника ГАИ • КоАП РФ • УК РФ • ФЗ «О полиции»",
+    "footerSource": "Источник: КонсультантПлюс • Не является официальным изданием",
+    "modal": {
+      "close": "Закрыть",
+      "descHeader": "Суть / Краткое содержание",
+      "fabulasHeader": "Фабулы по частям статьи",
+      "copyAll": "Копировать все",
+      "textHeaderDefault": "Текст / Фабула",
+      "copy": "Копировать",
+      "copied": "Скопировано!",
+      "copyFailed": "Не удалось",
+      "sanctionsHeader": "Санкции / Положения",
+      "notePrefix": "Примечание.",
+      "source": "Источник: КонсультантПлюс",
+      "noData": "Нет данных.",
+      "noFabula": "Фабула не указана.",
+      "fabulaLabel": "Фабула",
+      "fabulaCopyTitle": "Копировать фабулу части",
+      "fabulaCopyAria": "Копировать фабулу части {part}",
+      "defaultPart": "Основной состав"
+    },
+    "badges": {
+      "deprivation": "Лишение прав",
+      "deprivationUk": "Лишение свободы",
+      "arrest": "Арест / Срок",
+      "confiscation": "Конфискация",
+      "fine": "Штраф",
+      "techinspection": "Техосмотр",
+      "important": "Особо значимое",
+      "procedure": "Процессуальная норма"
+    },
+    "cards": {
+      "articleShort": "Ст. {id}",
+      "articleFull": "Статья {id}",
+      "pddNorm": "Норма",
+      "pddViolated": "Нарушено",
+      "ariaLabel": "{id}: {title}"
+    }
+  },
+  "nav": {
+    "pdd": { "short": "ПДД", "long": "Нарушения ПДД" },
+    "fz": { "short": "ФЗ", "long": "ФЗ «О полиции»" },
+    "map": { "short": "Карта", "long": "Карта (офлайн)" },
+    "policy": { "short": "Полис", "long": "Проверка полиса" },
+    "orders": { "short": "Приказы", "long": "Приказы МВД" }
+  },
+  "pdd": {
+    "title": "Памятка сотрудника ГАИ",
+    "loadingBadge": "Загрузка…",
+    "countForms": ["статья", "статьи", "статей"],
+    "subtitle": "Нарушения ПДД • КоАП РФ • УК РФ (ст. 264, 228)",
+    "searchPlaceholder": "Поиск статьи, ПДД, фабулы…",
+    "filtersLabel": "Фильтр:",
+    "filters": [
+      { "value": "all", "label": "Все статьи" },
+      { "value": "deprivation", "label": "Лишение прав" },
+      { "value": "arrest", "label": "Арест / Срок" },
+      { "value": "high-fine", "label": "Штраф от 5 000 ₽" },
+      { "value": "confiscation", "label": "Конфискация" },
+      { "value": "techinspection", "label": "Техосмотр", "icon": "fa-clipboard-check" },
+      { "value": "important", "label": "Наркотики / особо значимые", "icon": "fa-star" },
+      { "value": "procedure", "label": "Процессуальные нормы", "icon": "fa-scale-balanced" }
+    ],
+    "loading": "Загрузка базы нормативных статей…",
+    "errorTitle": "Не удалось загрузить базу данных",
+    "errorHtml": "Проверьте, что файл <span class=\"font-mono text-xs\">www/data/pdd.json</span> доступен, и попробуйте ещё раз.",
+    "retry": "Повторить",
+    "noResultsTitle": "Ничего не найдено",
+    "noResultsText": "Попробуйте изменить поисковый запрос или сбросить фильтр.",
+    "reset": "Сбросить фильтры",
+    "cardFooter": "Фабула и санкции",
+    "modal": {
+      "pddTitleDefault": "Нарушенный пункт ПДД / Закона",
+      "pddTitleProcedure": "Процессуальная норма / основание",
+      "textHeaderNorm": "<i class=\"fa-solid fa-book-open\"></i> Текст нормы",
+      "textHeaderFabula": "<i class=\"fa-solid fa-scroll\"></i> Образец фабулы протокола"
+    }
+  },
+  "fz": {
+    "title": "Федеральный закон «О полиции»",
+    "badge": "№ 3-ФЗ от 07.02.2011",
+    "subtitle": "Избранные статьи (не полный текст закона) • Обязанности, права, применение силы, спецсредств и оружия",
+    "searchPlaceholder": "Поиск статьи ФЗ, фразы, нормы…",
+    "filtersLabel": "Раздел:",
+    "filters": [
+      { "value": "all", "label": "Все статьи" },
+      { "value": "general", "label": "Общие положения" },
+      { "value": "duties", "label": "Обязанности" },
+      { "value": "coercion", "label": "Принуждение / Сила" }
+    ],
+    "loading": "Загрузка текстов Федерального закона…",
+    "errorTitle": "Не удалось загрузить базу данных",
+    "errorHtml": "Проверьте, что файл <span class=\"font-mono text-xs\">www/data/fz.json</span> доступен, и попробуйте ещё раз.",
+    "retry": "Повторить",
+    "noResultsTitle": "Ничего не найдено",
+    "noResultsText": "Попробуйте изменить поисковый запрос или сбросить фильтр.",
+    "reset": "Сбросить фильтры",
+    "cardFooter": "Текст статьи",
+    "iconFallback": {
+      "general": { "icon": "fa-scale-balanced", "label": "Общие положения" },
+      "duties": { "icon": "fa-clipboard-list", "label": "Обязанности" },
+      "coercion": { "icon": "fa-shield-halved", "label": "Принуждение / Сила" },
+      "default": { "icon": "fa-book-open", "label": "Статья ФЗ" }
+    },
+    "modal": {
+      "editionPrefix": "Реквизиты редакции: {dateInfo}",
+      "textHeader": "<i class=\"fa-solid fa-book-open\"></i> Полный текст статьи"
+    }
+  },
+  "map": {
+    "title": "Карта (офлайн)",
+    "badge": "Сургут +250 км",
+    "subtitle": "GPS-координаты • На каком км стоим • OpenStreetMap",
+    "geo": {
+      "sectionAria": "Местоположение, карта и определение километра",
+      "coordsLabel": "Широта / долгота",
+      "statusLoading": "Определение координат…",
+      "metaInitial": "Разрешите доступ к местоположению, если появится запрос",
+      "refreshAria": "Обновить координаты, карту и километр",
+      "refreshTitle": "Обновить координаты, карту и километр",
+      "kmLabel": "На каком км стоим",
+      "kmStatusInitial": "Определяется после получения координат…",
+      "kmMetaInitial": "Локальная база OSM (офлайн), при наличии сети — уточнение через Overpass API",
+      "mapAria": "Карта: ХМАО-Югра, Сургут и окрестности. Перетаскивайте карту мышью или пальцем, масштаб — кнопками, колесом мыши, двойным щелчком или щипком.",
+      "zoomInAria": "Приблизить карту",
+      "zoomInTitle": "Приблизить карту",
+      "zoomOutAria": "Отдалить карту",
+      "zoomOutTitle": "Отдалить карту",
+      "locateAria": "Центрировать на моём местоположении",
+      "locateTitle": "К моему местоположению",
+      "scaleM": "{value} м",
+      "scaleKm": "{value} км",
+      "zoomLabel": "z{z} • {mpp} м/пкс",
+      "credit": "Карта: OpenFreeMap Bright в Google-подобном стиле (офлайн-пакеты «обзор z8», «Сургут» и «регион», без сети) • © OpenStreetMap contributors (ODbL 1.0), стиль — OpenFreeMap • тайлы Google Maps не используются • перетаскивайте карту, масштаб: «+ / −», колесо, щипок или двойной щелчок",
+      "helpMapTitleHtml": "<i class=\"fa-solid fa-location-dot mr-1\"></i> Координаты и карта",
+      "helpMapTextHtml": "GPS-координаты обновляются автоматически при запуске приложения, при перезагрузке страницы и при возврате в приложение, а также по кнопке обновления. Координаты берутся с GPS через <span class=\"font-mono\">watchPosition</span> (enableHighAccuracy: true, maximumAge: 0): выбирается лучший фикс по accuracy, цель — ±50 м (до 15 с уточнения). Показываются 6 знаков после запятой, точность ±м и предупреждение при плохом сигнале. Фактическая точность зависит от устройства, датчиков и среды. Точка пересчитывается в координаты карты по Web Mercator (EPSG:3857). Карту можно перетаскивать мышью или пальцем, приближать до z17 (масштабная линейка ~50–100 м, как в Google Maps) кнопками «+ / −», колесом, двойным щелчком или щипком. Полностью офлайн работают обзорная карта z8, регион z10 и детальные тайлы Сургута z11–z17 в едином Google-подобном стиле (OpenFreeMap Bright на данных OpenStreetMap; это не официальные тайлы Google Maps); сетевые запросы за тайлами не выполняются, вне зоны детальных тайлов показывается ближайший локальный тайл/обзорная карта. Карта не выходит за границы покрытия.",
+      "helpKmTitleHtml": "<i class=\"fa-solid fa-road mr-1\"></i> Как определяется километр",
+      "helpKmTextHtml": "Сначала по локальной офлайн-базе OpenStreetMap (<span class=\"font-mono\">www/data/road_offline.json</span>: км-столбы <span class=\"font-mono\">highway=milestone|kilometer</span> и автодороги с <span class=\"font-mono\">ref</span>/<span class=\"font-mono\">name</span> в радиусе 250 км от Сургута): ищутся ближайшие км-столбы в радиусе 50 км. Если рядом есть вторая привязка на той же дороге — километр интерполируется по проекции, показывается оценка и погрешность. У км-столба и ближайшей автодороги учитываются номер (<span class=\"font-mono\">ref</span>), название (<span class=\"font-mono\">name</span>) и тип дороги (<span class=\"font-mono\">highway</span>) — выводится как «а/д …» (например, «а/д Р-404» или «а/д 71-100К-10 (г. Сургут — г. Нижневартовск)»). Реальных км-столбов в OSM в регионе мало, поэтому база дополнена расчётными км-привязками (<span class=\"font-mono\">derived_milestones</span>: официальная протяжённость дорог + геометрия OSM, шаг 5–10 км по 71-100К-10, 71-100К-18, 71-100Н-2603, 71-100К-04 и 71-100К-11); они помечаются в интерфейсе как расчётные с погрешностью ±0,5–2 км. Если в локальной базе совпадений нет, при наличии сети выполняется запрос к Overpass API. Без сети и без совпадения в локальной базе остаются координаты и карта."
+    },
+    "overpass": {
+      "endpoints": [
+        "https://overpass-api.de/api/interpreter",
+        "https://overpass.kumi.systems/api/interpreter",
+        "https://overpass.private.coffee/api/interpreter"
+      ]
+    },
+    "overlay": {
+      "unavailable": "Карта недоступна",
+      "noCoordsError": "Координаты не получены",
+      "waitingCoords": "Ожидание координат…",
+      "outsideCoverage": "Точка вне зоны карты (Сургут +250 км)",
+      "markerOffscreen": "Метка вне видимой области — нажмите «К моему местоположению»"
+    },
+    "geoMessages": {
+      "unavailableStatus": "Геолокация недоступна",
+      "kmUndefinedStatus": "Км не определён",
+      "kmNeedsCoords": "Нужны координаты GPS для определения километра",
+      "errors": {
+        "denied": "Доступ к геолокации запрещён — разрешите его в настройках браузера",
+        "timeout": "Превышено время ожидания ответа GPS",
+        "unavailable": "Местоположение недоступно (проверьте GPS / сеть)",
+        "unknown": "Не удалось определить местоположение",
+        "notSupported": "Браузер не поддерживает определение местоположения",
+        "watchStart": "Не удалось запустить отслеживание GPS"
+      },
+      "accuracyNotes": {
+        "targetMet": "Точность ±{acc} м • цель ±{target} м достигнута",
+        "poor": "Точность ±{acc} м • ⚠ низкая точность GPS — погрешность по км/координатам выше",
+        "notMet": "Точность ±{acc} м • цель ±{target} м не достигнута (зависит от устройства/среды)"
+      },
+      "coordsStatus": "Широта: {lat}° • Долгота: {lon}°",
+      "metaUpdatedAt": "{note} • обновлено в {time}",
+      "refiningMeta": "Уточнение GPS (watchPosition): точность ±{acc} м, цель ≤ {target} м — ждём более точный фикс…",
+      "kmRefiningStatus": "Уточнение координат…",
+      "kmRefiningMeta": "Километр определяется после уточнения GPS",
+      "watchRetryMeta": "{reason} — пробуем ещё…",
+      "updateStartMeta": "Запуск высокоточного GPS (watchPosition, enableHighAccuracy: true), разрешите доступ если появится запрос",
+      "kmWaitingStatus": "Ожидание координат…",
+      "kmWaitingMeta": "Километр определяется после получения GPS-координат"
+    },
+    "km": {
+      "roadAliases": {
+        "Р404": "Сургут — Нижневартовск",
+        "Р404СУРГУТНИЖНЕВАРТОВСК": "Сургут — Нижневартовск"
+      },
+      "roadFormat": {
+        "refWithName": "а/д {ref} ({name})",
+        "ref": "а/д {ref}",
+        "name": "а/д {name}",
+        "noRoad": "а/д не указана",
+        "roadFallback": "дорога"
+      },
+      "units": {
+        "meter": "м",
+        "kilometer": "км"
+      },
+      "sources": {
+        "localDerived": "локальная база OSM (офлайн), км по расчётной привязке к протяжённости дороги",
+        "local": "локальная база OSM (офлайн)",
+        "overpass": "OpenStreetMap"
+      },
+      "gpsNote": "GPS ±{acc} м{poorSuffix}",
+      "lowAccuracySuffix": " • ⚠ низкая точность GPS",
+      "typeNote": " • тип OSM: {roadType}",
+      "anchors": {
+        "derived": "Расчётная км-привязка",
+        "real": "Км-столб",
+        "derivedShort": "Привязка",
+        "realShort": "Столб",
+        "nearestDerived": "Ближайшая расчётная км-привязка",
+        "nearestReal": "Ближайший км-столб",
+        "derivedFarNote": " (не реальный столб, оценка по длине дороги)",
+        "derivedNeighborNotFound": "соседняя привязка на этой дороге для интерполяции не найдена",
+        "realNeighborNotFound": "соседний столб на этой дороге для интерполяции не найден"
+      },
+      "templates": {
+        "interpStatus": "≈ км {km}, {label}",
+        "interpMeta": "Интерполяция по проекции между км {kmA} и км {kmB} (ближайший км-столб в {dist}) • {label}{typeNote} • точность оценки ±{err} км ({gpsNote}) • {sourceNote}",
+        "milestoneStatusNear": "~ км {km}, {label}",
+        "milestoneStatusDerivedFar": "Ближайшая расчётная км-привязка: км {km}, {label}",
+        "milestoneStatusRealFar": "Ближайший км-столб: км {km}, {label}",
+        "milestoneNearMeta": "{anchorName} в {dist} по прямой{derivedNote} • {label}{typeNote} • {gpsNote} • {sourceNote}",
+        "milestoneFarMeta": "{anchorShort} в {dist} по прямой; {neighborNote} • {label}{typeNote} • {gpsNote} • {sourceNote}",
+        "milestoneKmOnlyStatus": "{nearestAnchor}: км {km}",
+        "milestoneKmOnlyMeta": "{anchorShort} в {dist} по прямой, номер и название автодороги не указаны • {gpsNote} • {sourceNote}",
+        "milestoneLabelOnlyStatus": "Ближайший км-столб: {label} — {dist}",
+        "milestoneLabelOnlyMeta": "Номер километра на столбе в OSM не указан • {label}{typeNote} • {gpsNote} • {sourceNote}",
+        "milestoneNoDataStatus": "Км-столб без номера — {dist}",
+        "milestoneNoDataMeta": "В OSM у ближайшего км-столба нет номера км и автодороги • {gpsNote} • {sourceNote}",
+        "roadStatus": "Км не определён • {label}",
+        "roadMeta": "Рядом нет подходящих км-столбов или расчётных привязок (в радиусе 50 км). Ближайшая дорога: {label}{typeNote} ({dist}) • километр по ней не определить • {gpsNote} • {sourceNote}",
+        "noneStatus": "Км не определён",
+        "noneMeta": "В локальной базе OSM нет км-столбов/расчётных привязок (50 км) и автодорог с номером или названием (5 км) рядом • {gpsNote}",
+        "loadingStatus": "Определение километра…",
+        "loadingLocalMeta": "Поиск в локальной офлайн-базе OSM (км-столбы и автодороги)…",
+        "loadingOverpassMeta": "Локальная база не определила километр — запрос к OpenStreetMap (Overpass API)…",
+        "cachedSuffix": " • сохранённый результат{suffix}",
+        "cachedOffline": " (офлайн)",
+        "cachedNoOverpass": ", нет связи с Overpass",
+        "offlineErrorStatus": "Км не определён (офлайн)",
+        "offlineErrorMeta": "В локальной офлайн-базе OSM нет км-столбов (50 км) и подходящих автодорог (5 км; улицы — 3 км) рядом с точкой, сети нет — Overpass API недоступен. Показаны координаты и офлайн-карта • {lowAcc}GPS ±{acc} м",
+        "onlineErrorStatus": "Км не определён",
+        "onlineErrorMeta": "В локальной базе совпадений нет, нет связи с Overpass API (OpenStreetMap) — показаны только координаты и карта • {lowAcc}GPS ±{acc} м",
+        "lowAccuracyPrefix": "⚠ низкая точность GPS (±{acc} м) • "
+      }
+    }
+  },
+  "policy": {
+    "title": "Проверка полиса ОСАГО",
+    "badge": "НСИС • nsis.ru",
+    "subtitle": "Проверка факта страхования по транспортному средству или по физическому лицу",
+    "infoTitle": "Проверка через официальный сервис НСИС",
+    "infoHtml": "Официальный оператор проверки — АО «НСИС» (с 01.10.2024; РСА проверку полисов больше не ведёт). Сайт <a href=\"https://nsis.ru/products/osago/check/\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"font-semibold text-blue-700 dark:text-sky-300 underline decoration-dotted\">nsis.ru/products/osago/check/</a> запрещает встраивание в другие приложения (заголовок <span class=\"font-mono text-[11px]\">X-Frame-Options: SAMEORIGIN</span>) и использует защиту от ботов (код с картинки). Публичного открытого API у НСИС нет, а сторонние API-сервисы требуют ключа и неофициальны, поэтому в статическом приложении без сервера проверка открывается в отдельном окне/вкладке одним нажатием, а введённые здесь данные автоматически копируются в буфер обмена для быстрой вставки.",
+    "checkUrl": "https://nsis.ru/products/osago/check/",
+    "tabsAria": "Тип проверки",
+    "tabs": {
+      "vehicle": "По транспортному средству (ТС)",
+      "person": "По физическому лицу"
+    },
+    "vehicleHintHtml": "<i class=\"fa-solid fa-circle-info mr-1 text-blue-500\"></i> Для проверки по ТС на сайте НСИС достаточно заполнить <span class=\"font-semibold\">одно</span> из полей: госномер, VIN, номер кузова или номер шасси.",
+    "personHintHtml": "<i class=\"fa-solid fa-circle-info mr-1 text-blue-500\"></i> На сайте НСИС откройте вкладку «По физическому лицу» и перенесите данные. Поля со звёздочкой на сайте обязательны.",
+    "fields": {
+      "vehiclePlate": { "label": "Государственный регистрационный знак", "placeholder": "Например, А123ВС86" },
+      "vehicleVin": { "label": "VIN (17 символов)", "placeholder": "Например, XTA210990Y2766389" },
+      "vehicleBody": { "label": "Номер кузова", "placeholder": "Номер кузова" },
+      "vehicleChassis": { "label": "Номер шасси", "placeholder": "Номер шасси" },
+      "vehicleDate": { "label": "Дата, на которую осуществляется проверка" },
+      "personVin": { "label": "VIN (17 символов) *", "placeholder": "VIN" },
+      "personPlate": { "label": "Государственный регистрационный знак *", "placeholder": "А123ВС86" },
+      "personBody": { "label": "Номер кузова *", "placeholder": "Номер кузова" },
+      "personChassis": { "label": "Номер шасси *", "placeholder": "Номер шасси" },
+      "personLast": { "label": "Фамилия *", "placeholder": "Иванов" },
+      "personFirst": { "label": "Имя *", "placeholder": "Иван" },
+      "personMiddle": { "label": "Отчество", "placeholder": "Иванович" },
+      "personBirth": { "label": "Дата рождения *" },
+      "personDate": { "label": "Дата, на которую осуществляется проверка *" }
+    },
+    "openButton": "Открыть проверку на nsis.ru",
+    "copyButton": "Скопировать данные",
+    "clearButton": "Очистить",
+    "notePrefix": "Дата проверки по умолчанию — сегодняшняя (локальная дата устройства). Если новое окно не открылось, используйте",
+    "noteLink": "проверку в этом окне",
+    "noteSuffix": "(вернуться в приложение — кнопкой «Назад» браузера).",
+    "steps": [
+      "Заполните одно или несколько полей — данные останутся только на этом устройстве.",
+      "Нажмите «Открыть проверку на nsis.ru» — откроется официальная страница НСИС, а основное значение скопируется в буфер.",
+      "Вставьте данные в нужную вкладку («По ТС» или «По физическому лицу») и при необходимости укажите дату проверки.",
+      "Введите код с картинки и нажмите «Отправить» — результат покажет сайт НСИС."
+    ],
+    "disclaimer": "Приложение не отправляет и не сохраняет введённые данные: это статическая памятка. Проверка выполняется исключительно на сайте НСИС (nsis.ru); работоспособность и актуальность результатов зависят от доступности сервиса и требуют интернета. При отсутствии окна проверьте, не заблокировано ли всплывающее окно, или откройте ссылку вручную.",
+    "fieldNames": {
+      "vin": "VIN",
+      "plate": "Госномер",
+      "body": "Номер кузова",
+      "chassis": "Номер шасси",
+      "last": "Фамилия",
+      "first": "Имя",
+      "middle": "Отчество",
+      "birth": "Дата рождения",
+      "checkDate": "Дата проверки"
+    },
+    "messages": {
+      "vehicleEmpty": "Заполните хотя бы одно поле: госномер, VIN, номер кузова или номер шасси.",
+      "vinInvalid": "{name}: недопустимые символы — допустимы латинские буквы (кроме I, O, Q) и цифры.",
+      "personMissing": "Для проверки по физическому лицу заполните: {missing}.",
+      "copiedFields": "Скопировано полей: {count}. Вставьте данные в форму на сайте НСИС.",
+      "copyManualError": "Не удалось скопировать автоматически — выделите и скопируйте данные вручную.",
+      "offlineNote": " Нет сети: сайт НСИС откроется только после подключения к интернету.",
+      "copiedPrimary": "Скопировано: {primary} — вставьте в форму на сайте НСИС (Ctrl+V).{offlineNote}",
+      "openingManual": "Открывается nsis.ru — скопируйте данные вручную.{offlineNote}",
+      "openAnyway": "{msg} Проверка всё равно откроется на nsis.ru.{offlineNote}"
+    }
+  },
+  "orders": {
+    "title": "Приказы МВД",
+    "badge": "Приказ № 264 • ред. от 09.10.2026",
+    "badgeTemplate": "Приказ № {number} • {editionShort}",
+    "subtitle": "Приказ МВД России от 02.05.2023 № 264 • Порядок осуществления надзора за соблюдением участниками дорожного движения требований законодательства о безопасности дорожного движения",
+    "searchPlaceholder": "Поиск по тексту приказа № 264…",
+    "clearSearchAria": "Очистить поиск",
+    "clearSearchTitle": "Очистить поиск",
+    "tocLabel": "Разделы:",
+    "toc": [
+      { "target": "order-doc-top", "label": "Весь текст" },
+      { "target": "order-ch1", "label": "I. Общие" },
+      { "target": "order-ch2", "label": "II. Органы" },
+      { "target": "order-ch3", "label": "III. Наблюдение" },
+      { "target": "order-ch4", "label": "IV. Остановка ТС" },
+      { "target": "order-ch5", "label": "V. Остановка пешехода" },
+      { "target": "order-ch6", "label": "VI. Проверка документов" },
+      { "target": "order-ch7", "label": "VII. ДТП" },
+      { "target": "order-ch8", "label": "VIII. Действия и фиксация" },
+      { "target": "order-ch9", "label": "IX. Иностранцы и иммунитет" },
+      { "target": "order-appendices", "label": "Приложения" }
+    ],
+    "metaEyebrow": "Полный текст документа",
+    "metaTitle": "Приказ МВД России от 2 мая 2023 г. № 264",
+    "metaDocumentTitle": "«Об утверждении Порядка осуществления надзора за соблюдением участниками дорожного движения требований законодательства Российской Федерации о безопасности дорожного движения»",
+    "sourceLinkHtml": "<i class=\"fa-solid fa-book\"></i> Источник: КонсультантПлюс <i class=\"fa-solid fa-arrow-up-right-from-square text-[10px]\"></i>",
+    "metaSourcePrefix": "Источник: {source}",
+    "loading": "Загрузка полного текста приказа № 264…",
+    "errorTitle": "Не удалось загрузить текст приказа",
+    "errorHtml": "Проверьте, что файл <span class=\"font-mono text-xs\">www/data/orders.json</span> доступен, и попробуйте ещё раз.",
+    "retry": "Повторить",
+    "noResultsTitle": "Ничего не найдено",
+    "noResultsText": "В тексте приказа № 264 нет совпадений по этому запросу.",
+    "reset": "Сбросить поиск",
+    "documentHeading": "Текст приказа",
+    "footnotesSummary": "Сноски ({count})",
+    "appendicesTitle": "Приложения № 1–16 (рекомендуемые образцы процессуальных документов)",
+    "appendicesIntro": "Приложения к Порядку содержат рекомендуемые образцы протоколов, определений, постановлений и схем. Открываются на КонсультантПлюс по ссылкам ниже.",
+    "searchSummary": "По запросу «{query}» найдено фрагментов: {count}. Показаны только совпадения — очистите поиск, чтобы увидеть полный текст."
+  }
+}

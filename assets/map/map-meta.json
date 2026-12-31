@@ -1,0 +1,113 @@
+{
+  "id": "surgut-250km",
+  "title": "ХМАО-Югра, Сургутский район + 250 км, г. Сургут",
+  "file": "surgut-250km-googlelike.png",
+  "file_2x": "surgut-250km-googlelike@2x.webp",
+  "format": "PNG",
+  "width_px": 2048,
+  "height_px": 2048,
+  "crs": "EPSG:3857 (Web Mercator)",
+  "center": {
+    "name": "Сургут",
+    "lat": 61.25,
+    "lon": 73.43,
+    "pixel_x": 1080,
+    "pixel_y": 1160
+  },
+  "radius_km": 250,
+  "coverage": {
+    "north_lat": 64.168107,
+    "south_lat": 58.813742,
+    "west_lon": 67.5,
+    "east_lon": 78.75,
+    "distance_to_edges_km": {
+      "north": 324.5,
+      "south": 270.9,
+      "west": 317.0,
+      "east": 284.5
+    },
+    "min_edge_distance_km": 270.9,
+    "note": "Полный круг радиусом 250 км вокруг Сургута (61.25N, 73.43E) целиком помещается в изображение. Охвачены Сургут, Сургутский район и ХМАО-Югра: Нефтеюганск, Пыть-Ях, Лянтор, Ханты-Мансийск, Когалым, Лангепас, Покачи, Мегион, Нижневартовск, Радужный (частично/полностью в пределах рамки)."
+  },
+  "scale": {
+    "zoom": 8,
+    "tile_size_px": 256,
+    "tiles_x": [176, 183],
+    "tiles_y": [68, 75],
+    "meters_per_pixel_at_center": 294.12,
+    "scale_bar_km": 100
+  },
+  "source": {
+    "name": "OpenFreeMap Bright (Google-подобное оформление)",
+    "url": "https://openfreemap.org",
+    "style_url": "https://tiles.openfreemap.org/styles/bright",
+    "tilejson_url": "https://tiles.openfreemap.org/planet",
+    "data": "© OpenStreetMap contributors (ODbL 1.0)",
+    "renderer": "MapLibre GL JS 5.13 в headless Edge/Chrome (скрипт scripts/build_map_tiles.py)",
+    "downloaded": "2026-12-31",
+    "tiles_count": 64,
+    "note": "Обзорная карта z8 (64 тайла 8x8) отрендерена из открытых векторных тайлов OpenFreeMap в палитре, приближенной к Google Maps (светлый фон, голубая вода, мятная зелень, белые городские дороги, жёлтые магистрали). Тайлы Google Maps напрямую не скачиваются и не используются: условия Google Maps запрещают массовое скачивание, кэширование и офлайн-использование."
+  },
+  "style": {
+    "id": "googlelike",
+    "title": "Google-подобное оформление (на основе OpenFreeMap Bright)",
+    "not_google_tiles": true,
+    "palette": {
+      "background": "#f6f5f5",
+      "water": "#90daee",
+      "parks": "#c9efd7",
+      "roads": "#ffffff",
+      "road_casing": "#d4dde5",
+      "highways": "#fde293",
+      "labels": "#202124 / #5f6368"
+    },
+    "note": "Стиль не является официальным стилем Google Maps; это открытая стилизация на данных OpenStreetMap. Полный набор изменений палитры хранится в scripts/build_map_tiles.py."
+  },
+  "tiles": {
+    "tile_size_px": 256,
+    "min_zoom": 8,
+    "max_zoom": 17,
+    "default_zoom": 11,
+    "offline_only": true,
+    "offline_sets": [
+      {
+        "name": "region",
+        "title": "Регион Сургут +250 км, zoom 10 (офлайн)",
+        "path": "./assets/map/tiles/region/{z}/{x}/{y}.png",
+        "path_2x": "./assets/map/tiles@2x/region/{z}/{x}/{y}.webp",
+        "source": "OpenFreeMap Bright (Google-подобное оформление), © OpenStreetMap contributors (ODbL 1.0)",
+        "downloaded": "2026-12-31",
+        "ranges": {
+          "10": { "xMin": 704, "xMax": 735, "yMin": 272, "yMax": 303 }
+        }
+      },
+      {
+        "name": "surgut",
+        "title": "Сургут и окрестности, zoom 11–17 (офлайн)",
+        "path": "./assets/map/tiles/surgut/{z}/{x}/{y}.png",
+        "path_2x": "./assets/map/tiles@2x/surgut/{z}/{x}/{y}.webp",
+        "source": "OpenFreeMap Bright (Google-подобное оформление), © OpenStreetMap contributors (ODbL 1.0)",
+        "downloaded": "2026-12-31",
+        "ranges": {
+          "11": { "xMin": 1439, "xMax": 1444, "yMin": 578, "yMax": 582 },
+          "12": { "xMin": 2879, "xMax": 2887, "yMin": 1156, "yMax": 1164 },
+          "13": { "xMin": 5762, "xMax": 5771, "yMin": 2316, "yMax": 2325 },
+          "14": { "xMin": 11524, "xMax": 11542, "yMin": 4632, "yMax": 4651 },
+          "15": { "xMin": 23065, "xMax": 23077, "yMin": 9280, "yMax": 9288 },
+          "16": { "xMin": 46133, "xMax": 46153, "yMin": 18563, "yMax": 18571 },
+          "17": { "xMin": 92270, "xMax": 92305, "yMin": 37131, "yMax": 37139 }
+        }
+      }
+    ],
+    "offline_tiles_total": 2245,
+    "hd_tiles_total": 2245,
+    "note": "Все слои карты (обзор z8, регион z10, Сургут z11–z17) отрендерены в едином Google-подобном стиле на основе OpenFreeMap Bright и лежат локально в PNG. Для Android дополнительно собраны чёткие @2x-тайлы 512x512 (WebP) в tiles@2x/ и обзор 4096x4096 @2x; приложение использует их при наличии, а при отсутствии автоматически возвращается к PNG 256x256. Сетевые запросы за тайлами не выполняются: вне детальных зон показывается ближайший офлайн-тайл меньшего зума или обзорная карта z8. Тайлы Google Maps не используются."
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL 1.0); стиль — OpenFreeMap Bright (Google-подобное оформление)",
+  "license": {
+    "map_data": "Open Database License (ODbL) 1.0 — OpenStreetMap (https://www.openstreetmap.org/copyright)",
+    "map_style": "OpenFreeMap Bright (https://openfreemap.org, открытый стиль на данных OpenStreetMap); палитра доработана в scripts/build_map_tiles.py",
+    "google_maps": "Тайлы Google Maps не используются: их условия запрещают массовое скачивание, кэширование и офлайн-использование."
+  },
+  "offline": true
+}

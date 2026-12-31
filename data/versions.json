@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "version": "2026.12.31.1",
+  "updated": "2026-12-31T13:22:45.893Z",
+  "baseUrl": "",
+  "files": {
+    "content.json": {
+      "sha256": "886ef8d39b4fe91bab79ff0a2a8d961b47a59a32c4188d496fcb9ab9054d7d0e",
+      "size": 33937
+    },
+    "pdd.json": {
+      "sha256": "84c88de2ff9ec74c580fe05b53a57662f7f5377764b51cff5e32c51ad28582bd",
+      "size": 257838
+    },
+    "fz.json": {
+      "sha256": "25127c91c23d11b50e84cca09b4176fcde15f7b1b68bf5818feeadaae0f8659f",
+      "size": 70834
+    },
+    "orders.json": {
+      "sha256": "b8737152bdb388f7b5510858225c4a0dc699d51549335528ca5672ef33b71ed7",
+      "size": 220491
+    },
+    "road_offline.json": {
+      "sha256": "c186be9db62e34f3dce4cdf639a831d4dc892a677b5d173e03e9de4a4bb1a0c6",
+      "size": 652907
+    }
+  }
+}

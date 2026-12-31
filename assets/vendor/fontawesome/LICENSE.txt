@@ -1,0 +1,14 @@
+Font Awesome Free 6.4.0 (vendored css/all.min.css and webfonts/*)
+Copyright (c) Fonticons, Inc. — https://fontawesome.com
+
+License: https://fontawesome.com/license/free
+
+The Font Awesome Free package is distributed under three licenses:
+  - Icons (SVG/CSS icon artwork): Creative Commons Attribution 4.0
+    International (CC BY 4.0) — https://creativecommons.org/licenses/by/4.0/
+  - Fonts (webfonts/*): SIL Open Font License 1.1 (OFL 1.1) —
+    https://scripts.sil.org/OFL
+  - Code (CSS/JS): MIT License — https://opensource.org/license/mit/
+
+Attribution: Font Awesome Free 6.4.0 by @fontawesome —
+https://fontawesome.com (icons CC BY 4.0, fonts SIL OFL 1.1, code MIT).

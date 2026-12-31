@@ -1,0 +1,131 @@
+:root {
+    --blue-police: #1e3a8a;
+    --blue-accent: #38bdf8;
+}
+
+body {
+    -webkit-tap-highlight-color: transparent;
+    overflow-wrap: break-word;
+}
+
+/* Аккуратные переносы по всему сайту: заголовки без «висячих» слов,
+   абзацы без одиночных слов в последней строке (где поддерживается браузером) */
+h1, h2, h3, h4 {
+    text-wrap: balance;
+}
+p, li, summary {
+    text-wrap: pretty;
+}
+/* Ровные цифры в санкциях и тексте приказа */
+#modalSanctions, #orderDocument, #articlesGridPdd, #articlesGridFz {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Нижний отступ под фиксированную навигацию даём самому подвалу:
+   его фон доходит до навигации, поэтому пустой прослойки над ней нет */
+.site-footer {
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+}
+
+/* Нижняя навигация: безопасная зона на устройствах с вырезом */
+#bottomNav {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* Sticky-шапки страниц: отступ сверху под статус-бар/вырез (viewport-fit=cover) */
+#pagePdd > header,
+#pageFz > header,
+#pageMap > header,
+#pagePolicy > header,
+#pageOrders > header {
+    padding-top: env(safe-area-inset-top, 0px);
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+    background: rgba(30, 58, 138, 0.06);
+    border-radius: 999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(30, 64, 175, 0.35);
+    border-radius: 999px;
+}
+.dark .custom-scrollbar::-webkit-scrollbar-track {
+    background: rgba(148, 163, 184, 0.08);
+}
+.dark .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(56, 189, 248, 0.35);
+}
+
+/* Чипы фильтров в шапке */
+.filter-chip {
+    background: rgba(255, 255, 255, 0.08);
+    color: #dbeafe;
+    border: 1px solid rgba(147, 197, 253, 0.25);
+    transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+.filter-chip:hover {
+    background: rgba(255, 255, 255, 0.16);
+}
+.filter-chip.active {
+    background: #38bdf8;
+    color: #082f49;
+    border-color: #7dd3fc;
+    font-weight: 700;
+    box-shadow: 0 2px 10px rgba(56, 189, 248, 0.35);
+}
+
+/* Кнопки нижней навигации */
+.nav-btn {
+    color: #475569;
+    transition: background-color .15s ease, color .15s ease, box-shadow .15s ease;
+}
+.dark .nav-btn {
+    color: #94a3b8;
+}
+.nav-btn:hover {
+    background: rgba(30, 64, 175, 0.06);
+}
+.dark .nav-btn:hover {
+    background: rgba(56, 189, 248, 0.08);
+}
+.nav-btn.active {
+    background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
+    color: #ffffff;
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.28);
+}
+.nav-btn.active:hover {
+    background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
+}
+
+/* Стили карты встроены в index.html (критичные для отрисовки слоёв) */
+
+/* Анимации */
+.page-content {
+    animation: pageFade .2s ease-out;
+}
+@keyframes pageFade {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+#detailModal:not(.hidden) .modal-panel {
+    animation: modalIn .18s ease-out;
+}
+@keyframes modalIn {
+    from { opacity: 0; transform: translateY(10px) scale(.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.geo-pulse {
+    animation: geoPulse 1.4s ease-in-out infinite;
+}
+@keyframes geoPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: .45; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .page-content, #detailModal:not(.hidden) .modal-panel, .geo-pulse { animation: none; }
+}
