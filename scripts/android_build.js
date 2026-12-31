@@ -107,6 +107,9 @@ function renameApk(kind) {
     if (src === dst) continue;
     fs.copyFileSync(src, dst);
     console.log(`[копия] ${path.relative(ROOT, dst)} (имя для установки: ${APK_BASENAME}.apk)`);
+    const rootCopy = path.join(ROOT, `${APK_BASENAME}.apk`);
+    fs.copyFileSync(src, rootCopy);
+    console.log(`[копия] ${APK_BASENAME}.apk (в корне проекта)`);
     break;
   }
 }
