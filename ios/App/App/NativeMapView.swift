@@ -83,7 +83,7 @@ final class NativeMapView: UIView {
         let fm = FileManager.default
         let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        return base.appendingPathComponent("GaiMapTiles", isDirectory: true)
+        return base.appendingPathComponent("GaiMapTilesV2", isDirectory: true)
     }()
 
     // ---- Состояние вида ----
@@ -796,7 +796,9 @@ final class NativeMapView: UIView {
         URLSession.shared.dataTask(with: request) { data, response, _ in
             defer { sem.signal() }
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return }
-            if let mime = http.mimeType, !mime.lowercased().hasPrefix("image/") { return }
+            // OSM tile policy blocks return HTTP 200 + image/png with x-blocked header.
+            if let blocked = http.value(forHTTPHeaderField: "x-blocked"), !blocked.isEmpty { return }
+            guard let mime = http.mimeType, mime.lowercased().hasPrefix("image/") else { return }
             guard let data = data, !data.isEmpty, data.count < 2 * 1024 * 1024 else { return }
             box.data = data
         }.resume()

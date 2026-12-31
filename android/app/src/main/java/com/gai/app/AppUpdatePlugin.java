@@ -240,6 +240,18 @@ public class AppUpdatePlugin extends Plugin {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, ctx.getResources().getDisplayMetrics());
     }
 
+    // NSIS 301-redirects some paths (e.g. /error-old-browser) to http://; keep them on https.
+    private static String upgradeNsisUrl(String url) {
+        if (url == null) return null;
+        if (url.startsWith("http://nsis.ru/")) {
+            return "https://nsis.ru/" + url.substring("http://nsis.ru/".length());
+        }
+        if (url.startsWith("http://www.nsis.ru/")) {
+            return "https://www.nsis.ru/" + url.substring("http://www.nsis.ru/".length());
+        }
+        return url;
+    }
+
     private void showInAppBrowser(Activity activity, String url, String title, String backLabel, String externalLabel) {
         closeInAppBrowser();
 
@@ -329,6 +341,10 @@ public class AppUpdatePlugin extends Plugin {
         settings.setMediaPlaybackRequiresUserGesture(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        // NSIS redirects WebViews it detects as old to /error-old-browser (which
+        // 301s to http:// and fails with ERR_CLEARTEXT_NOT_PERMITTED). Report a
+        // modern Chrome UA so the real OSAGO check page opens in-app.
+        settings.setUserAgentString("Mozilla/5.0 (Linux; Android 14; SM-S928B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36");
 
         CookieManager cookieManager = CookieManager.getInstance();
         cookieManager.setAcceptCookie(true);
@@ -338,6 +354,12 @@ public class AppUpdatePlugin extends Plugin {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request == null ? null : request.getUrl();
+                String targetUrl = uri == null ? "" : uri.toString();
+                String fixed = upgradeNsisUrl(targetUrl);
+                if (!fixed.equals(targetUrl)) {
+                    view.loadUrl(fixed);
+                    return true;
+                }
                 String scheme = uri == null ? "" : uri.getScheme();
                 // Keep web navigation inside the embedded window; ignore non-web schemes.
                 return !("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme));
@@ -346,6 +368,11 @@ public class AppUpdatePlugin extends Plugin {
             @Override
             @SuppressWarnings("deprecation")
             public boolean shouldOverrideUrlLoading(WebView view, String targetUrl) {
+                String fixed = upgradeNsisUrl(targetUrl);
+                if (fixed != null && !fixed.equals(targetUrl)) {
+                    view.loadUrl(fixed);
+                    return true;
+                }
                 return !(targetUrl != null
                         && (targetUrl.startsWith("http://") || targetUrl.startsWith("https://")));
             }
@@ -383,7 +410,7 @@ public class AppUpdatePlugin extends Plugin {
                         Uri uri = request == null ? null : request.getUrl();
                         String targetUrl = uri == null ? "" : uri.toString();
                         if (targetUrl.startsWith("http://") || targetUrl.startsWith("https://")) {
-                            webView.loadUrl(targetUrl);
+                            webView.loadUrl(upgradeNsisUrl(targetUrl));
                         }
                         v.destroy();
                         return true;
@@ -394,7 +421,7 @@ public class AppUpdatePlugin extends Plugin {
                     public boolean shouldOverrideUrlLoading(WebView v, String targetUrl) {
                         if (targetUrl != null
                                 && (targetUrl.startsWith("http://") || targetUrl.startsWith("https://"))) {
-                            webView.loadUrl(targetUrl);
+                            webView.loadUrl(upgradeNsisUrl(targetUrl));
                         }
                         v.destroy();
                         return true;

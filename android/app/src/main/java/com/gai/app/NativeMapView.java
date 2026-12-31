@@ -850,7 +850,7 @@ public class NativeMapView extends View {
     private File remoteTileFile(int level, int x, int y) {
         File base = remoteTileDir;
         if (base == null) {
-            base = new File(getContext().getFilesDir(), "map-tiles");
+            base = new File(getContext().getFilesDir(), "map-tiles-v2");
             remoteTileDir = base;
         }
         return new File(new File(new File(base, String.valueOf(level)), String.valueOf(x)), y + ".png");
@@ -944,8 +944,11 @@ public class NativeMapView extends View {
             conn.setRequestProperty("User-Agent", "GaiHelper/1.0 (Android; offline map tile cache)");
             conn.setRequestProperty("Accept", "image/png,image/*;q=0.8,*/*;q=0.5");
             if (conn.getResponseCode() != 200) return null;
+            // OSM tile policy blocks return HTTP 200 + image/png with x-blocked header.
+            String blocked = conn.getHeaderField("x-blocked");
+            if (blocked != null && !blocked.isEmpty()) return null;
             String contentType = conn.getContentType();
-            if (contentType != null && !contentType.toLowerCase(Locale.US).startsWith("image/")) return null;
+            if (contentType == null || !contentType.toLowerCase(Locale.US).startsWith("image/")) return null;
             try (InputStream in = conn.getInputStream()) {
                 ByteArrayOutputStream bos = new ByteArrayOutputStream();
                 byte[] buf = new byte[8192];
