@@ -1,8 +1,9 @@
-﻿const CACHE_NAME = 'gai-coap-v31';
+﻿const CACHE_NAME = 'gai-coap-v33';
 const CACHE_PREFIX = 'gai-coap-';
-const REMOTE_TILE_CACHE = 'gai-map-tiles-v1';
+const REMOTE_TILE_CACHE = 'gai-map-tiles-v2';
+const OLD_REMOTE_TILE_CACHES = ['gai-map-tiles-v1'];
 const REMOTE_TILE_CACHE_LIMIT = 6000;
-const REMOTE_TILE_PATTERN = /^https:\/\/tile\.openstreetmap\.org\/\d+\/\d+\/\d+\.png$/;
+const REMOTE_TILE_PATTERN = /^https:\/\/(tile\.openstreetmap\.org|tile\.openstreetmap\.de)\/\d+\/\d+\/\d+\.png$/;
 // РўР°Р№РјР°СѓС‚ СЃРµС‚Рё РґР»СЏ РЅР°РІРёРіР°С†РёРё/РґР°РЅРЅС‹С…: РЅР° РїР»РѕС…РѕР№ СЃРµС‚Рё Р±С‹СЃС‚СЂРѕ РїРµСЂРµС…РѕРґРёРј РЅР° РєСЌС€
 const NAV_TIMEOUT_MS = 3500;
 const DATA_TIMEOUT_MS = 4000;
@@ -119,7 +120,7 @@ self.addEventListener('activate', event => {
     caches.keys()
       .then(keys => Promise.all(
         keys
-          .filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+          .filter(key => (key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME) || OLD_REMOTE_TILE_CACHES.includes(key))
           .map(key => caches.delete(key))
       ))
       .then(() => self.clients.claim())
@@ -132,6 +133,11 @@ async function respondRemoteTile(request) {
   if (cached) return cached;
   try {
     const response = await fetch(request);
+    const blocked = response && response.headers && response.headers.get('x-blocked');
+    const contentType = response && response.headers && (response.headers.get('content-type') || '');
+    if (blocked || (response && response.ok && contentType && !contentType.toLowerCase().startsWith('image/'))) {
+      return new Response('', { status: 502, statusText: 'Blocked' });
+    }
     if (response && response.ok) {
       const copy = response.clone();
       cache.put(request, copy)
@@ -235,4 +241,5 @@ self.addEventListener('fetch', event => {
     })
   );
 });
+
 
