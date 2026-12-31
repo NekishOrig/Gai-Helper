@@ -484,6 +484,22 @@
                                     <input type="date" id="policyPersonBirth" name="rozheniya"
                                            class="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500">
                                 </label>
+                                <label class="block sm:col-span-2">
+                                    <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1" data-content="policy.fields.personDocType.label"></span>
+                                    <select id="policyPersonDocType" name="tipvodielskog"
+                                            class="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500">
+                                    </select>
+                                </label>
+                                <label class="block">
+                                    <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1" data-content="policy.fields.personSeries.label"></span>
+                                    <input type="text" id="policyPersonSeries" name="seriya" inputmode="text" maxlength="10" data-content-placeholder="policy.fields.personSeries.placeholder"
+                                           class="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 uppercase tracking-wide">
+                                </label>
+                                <label class="block">
+                                    <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1" data-content="policy.fields.personNumber.label"></span>
+                                    <input type="text" id="policyPersonNumber" name="nomer" inputmode="text" maxlength="40" data-content-placeholder="policy.fields.personNumber.placeholder"
+                                           class="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 uppercase tracking-wide">
+                                </label>
                                 <label class="block">
                                     <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1" data-content="policy.fields.personDate.label"></span>
                                     <input type="date" id="policyPersonDate" name="requestdate"
@@ -2488,6 +2504,29 @@
             return { tiles: [], full: false };
         }
 
+        function getRemoteMapCfg() {
+            const cfg = getMapTilesCfg();
+            const remote = cfg && cfg.remote;
+            if (!remote || remote.enabled === false) return null;
+            const url = String(remote.url || '').trim();
+            if (!url) return null;
+            const minZ = Math.max(MAP_MIN_ZOOM, Number(remote.min_zoom) || 11);
+            const maxZ = Math.min(mapMaxZoom(), Number(remote.max_zoom) || mapMaxZoom());
+            if (maxZ < minZ) return null;
+            return { url, minZ, maxZ };
+        }
+
+        function remoteMapTile(z, x, y) {
+            const cfg = getRemoteMapCfg();
+            if (!cfg || z < cfg.minZ || z > cfg.maxZ) return null;
+            const n = Math.pow(2, z);
+            if (x < 0 || y < 0 || x >= n || y >= n) return null;
+            return {
+                url: cfg.url.replace('{z}', z).replace('{x}', x).replace('{y}', y),
+                z, x, y, exact: true, remote: true
+            };
+        }
+
         function collectMapTilePlan(z, centerX, centerY, w, h, margin) {
             const needed = new Map();
             if (z < 9) return needed;
@@ -2543,6 +2582,8 @@
                     }
                     const lower = offlineLowerTile(z, x, y);
                     if (lower) addSource(lower, false);
+                    const remote = remoteMapTile(z, x, y);
+                    if (remote) addSource(remote, false);
                 }
             }
             return needed;
@@ -2584,6 +2625,9 @@
                     const cy = latToWorldY(targetCenter.lat, pz);
                     const plan = collectMapTilePlan(pz, cx, cy, w, h, pz >= z - 1 && pz <= z + 2 ? 1 : 0);
                     plan.forEach(info => {
+                        // Remote detail tiles are only fetched for the current viewport
+                        // in renderMapTiles; don't prefetch them aggressively.
+                        if (info.source.remote) return;
                         const url = info.source.url;
                         if (renderedUrls.has(url)) return;
                         let absUrl = url;
@@ -4791,8 +4835,20 @@
             const person = {
                 vin: $('policyPersonVin'), plate: $('policyPersonPlate'), body: $('policyPersonBody'),
                 chassis: $('policyPersonChassis'), last: $('policyPersonLast'), first: $('policyPersonFirst'),
-                middle: $('policyPersonMiddle'), birth: $('policyPersonBirth'), date: $('policyPersonDate')
+                middle: $('policyPersonMiddle'), birth: $('policyPersonBirth'), docType: $('policyPersonDocType'),
+                series: $('policyPersonSeries'), number: $('policyPersonNumber'), date: $('policyPersonDate')
             };
+            const docTypes = getContent('policy.docTypes', []) || [];
+            if (person.docType) {
+                person.docType.innerHTML = '';
+                docTypes.forEach((dt) => {
+                    if (!dt || !dt.value) return;
+                    const opt = document.createElement('option');
+                    opt.value = String(dt.value);
+                    opt.textContent = String(dt.label || dt.value);
+                    person.docType.appendChild(opt);
+                });
+            }
 
             function localTodayIso() {
                 const d = new Date();
@@ -4806,6 +4862,23 @@
             if (vehicle.date && !vehicle.date.value) vehicle.date.value = localTodayIso();
             if (person.date && !person.date.value) person.date.value = localTodayIso();
             if (person.birth) person.birth.max = localTodayIso();
+
+            function personDocRule() {
+                const value = val(person.docType);
+                const found = docTypes.find(dt => dt && String(dt.value) === value);
+                return found && found.rule ? String(found.rule) : 'ru';
+            }
+            function syncPersonDocConstraints() {
+                const rule = personDocRule();
+                if (person.series) person.series.maxLength = rule === 'foreign' ? 10 : (rule === 'ru' ? 4 : 2);
+                if (person.number) person.number.maxLength = rule === 'foreign' ? 40 : 6;
+                if (person.series) {
+                    person.series.placeholder = rule === 'foreign'
+                        ? getContent('policy.fields.personSeries.placeholder', '0000')
+                        : (rule === 'ru' ? '0000' : 'АА');
+                }
+            }
+            syncPersonDocConstraints();
 
             function setPolicyTab(tab) {
                 state.policyTab = tab === 'person' ? 'person' : 'vehicle';
@@ -4845,7 +4918,8 @@
 
             // Нормализация ввода: заглавные буквы, без пробелов (как требует маска НСИС)
             [vehicle.plate, vehicle.vin, vehicle.body, vehicle.chassis,
-             person.vin, person.plate, person.body, person.chassis].forEach(el => {
+             person.vin, person.plate, person.body, person.chassis,
+             person.series, person.number].forEach(el => {
                 if (!el) return;
                 el.addEventListener('input', () => {
                     const pos = el.selectionStart;
@@ -4857,6 +4931,12 @@
                 });
             });
             [vehicle.last, vehicle.first, vehicle.middle].forEach(el => { if (el) el.addEventListener('input', clearPolicyMessages); });
+            if (person.docType) {
+                person.docType.addEventListener('change', () => {
+                    syncPersonDocConstraints();
+                    clearPolicyMessages();
+                });
+            }
             Object.values(vehicle).concat(Object.values(person)).forEach(el => {
                 if (el && el.type === 'date') el.addEventListener('change', clearPolicyMessages);
             });
@@ -4898,12 +4978,18 @@
                     first: val(person.first),
                     middle: val(person.middle),
                     birth: val(person.birth),
+                    docType: val(person.docType),
+                    series: val(person.series).toUpperCase().replace(/\s+/g, ''),
+                    number: val(person.number).toUpperCase().replace(/\s+/g, ''),
                     date: val(person.date)
                 };
+                if (!fields.vin && !fields.plate && !fields.body && !fields.chassis) {
+                    return { ok: false, msg: msgs.personVehicleMissing || '' };
+                }
                 const required = [
-                    [names.vin, fields.vin], [names.plate, fields.plate], [names.body, fields.body],
-                    [names.chassis, fields.chassis], [names.last, fields.last], [names.first, fields.first],
-                    [names.birth, fields.birth]
+                    [names.last, fields.last], [names.first, fields.first],
+                    [names.docType, fields.docType], [names.series, fields.series],
+                    [names.number, fields.number], [names.birth, fields.birth]
                 ];
                 const missing = required.filter(([, v]) => !v).map(([n]) => n);
                 if (missing.length) {
@@ -4912,14 +4998,41 @@
                 if (fields.vin && !/^[A-HJ-NPR-Z0-9]+$/.test(fields.vin)) {
                     return { ok: false, msg: fmt(msgs.vinInvalid || '', { name: names.vin }) };
                 }
-                const lines = [
-                    `${names.vin}: ${fields.vin}`, `${names.plate}: ${fields.plate}`, `${names.body}: ${fields.body}`,
-                    `${names.chassis}: ${fields.chassis}`, `${names.last}: ${fields.last}`, `${names.first}: ${fields.first}`
-                ];
+                const rule = personDocRule();
+                if (rule === 'foreign') {
+                    if (!/^[\u0430-\u044f\u0410-\u042fa-zA-Z0-9]{1,10}$/.test(fields.series)) {
+                        return { ok: false, msg: msgs.seriesInvalidForeign || '' };
+                    }
+                    if (!/^[a-zA-Z0-9]{1,40}$/.test(fields.number)) {
+                        return { ok: false, msg: msgs.numberInvalidForeign || '' };
+                    }
+                } else if (rule === 'ru') {
+                    if (!(/^[0-9]{2}[\u0410-\u042fABEKMHOPCTYX03]{2}$/.test(fields.series) || /^[0-9]{4}$/.test(fields.series))) {
+                        return { ok: false, msg: msgs.seriesInvalidRu || '' };
+                    }
+                    if (!/^[0-9]{6}$/.test(fields.number)) {
+                        return { ok: false, msg: msgs.numberInvalidDigits || '' };
+                    }
+                } else {
+                    if (!/^[\u0410-\u042fABEKMHOPCTYX03]{2}$/.test(fields.series)) {
+                        return { ok: false, msg: msgs.seriesInvalidLetters || '' };
+                    }
+                    if (!/^[0-9]{6}$/.test(fields.number)) {
+                        return { ok: false, msg: msgs.numberInvalidDigits || '' };
+                    }
+                }
+                const docTypeLabel = (docTypes.find(dt => dt && String(dt.value) === fields.docType) || {}).label || fields.docType;
+                const lines = [];
+                if (fields.vin) lines.push(`${names.vin}: ${fields.vin}`);
+                if (fields.plate) lines.push(`${names.plate}: ${fields.plate}`);
+                if (fields.body) lines.push(`${names.body}: ${fields.body}`);
+                if (fields.chassis) lines.push(`${names.chassis}: ${fields.chassis}`);
+                lines.push(`${names.last}: ${fields.last}`, `${names.first}: ${fields.first}`);
                 if (fields.middle) lines.push(`${names.middle}: ${fields.middle}`);
                 lines.push(`${names.birth}: ${formatDateRu(fields.birth)}`);
+                lines.push(`${names.docType}: ${docTypeLabel}`, `${names.series}: ${fields.series}`, `${names.number}: ${fields.number}`);
                 if (fields.date) lines.push(`${names.checkDate}: ${formatDateRu(fields.date)}`);
-                return { ok: true, primary: fields.vin, text: lines.join('\n'), lines };
+                return { ok: true, primary: fields.vin || fields.plate || fields.body || fields.chassis, text: lines.join('\n'), lines };
             }
 
             if (clearBtn) {
@@ -4933,6 +5046,8 @@
                         }
                     });
                     if (person.birth) person.birth.max = localTodayIso();
+                    if (person.docType) person.docType.value = docTypes.length ? String(docTypes[0].value) : '';
+                    syncPersonDocConstraints();
                     clearPolicyMessages();
                 });
             }
@@ -4954,14 +5069,51 @@
                 });
             }
 
-            async function handleOpenCheck() {
+            const inAppPlugin = isNativeApp() ? getAppUpdatePlugin() : null;
+            const canOpenInApp = !!(inAppPlugin && typeof inAppPlugin.openInApp === 'function');
+            async function openPolicyInApp() {
+                if (!canOpenInApp) return false;
+                try {
+                    const result = await inAppPlugin.openInApp({
+                        url: checkUrl,
+                        title: getContent('policy.browserTitle', 'НСИС — проверка полиса ОСАГО'),
+                        backLabel: getContent('policy.browserBack', '← Назад'),
+                        externalLabel: getContent('policy.browserExternal', 'В браузере')
+                    });
+                    return !!(result && result.opened);
+                } catch (err) {
+                    return false;
+                }
+            }
+
+            async function handleOpenCheck(ev) {
+                if (canOpenInApp && ev && typeof ev.preventDefault === 'function') ev.preventDefault();
                 clearPolicyMessages();
                 const res = buildPolicyResult();
                 const offlineNote = (typeof navigator !== 'undefined' && navigator.onLine === false)
                     ? getContent('policy.messages.offlineNote', '')
                     : '';
+                const copied = res.ok ? await copyToClipboard(res.primary) : false;
+
+                if (canOpenInApp) {
+                    const openedInApp = await openPolicyInApp();
+                    if (openedInApp) {
+                        if (res.ok) {
+                            const key = copied ? 'policy.messages.copiedPrimaryInApp' : 'policy.messages.openingInApp';
+                            showCopyInfo(fmt(getContent(key, ''), { primary: res.primary, offlineNote }));
+                        } else {
+                            showPolicyError(fmt(getContent('policy.messages.openAnywayInApp', ''), { msg: res.msg, offlineNote }));
+                        }
+                        return;
+                    }
+                    const opened = await openExternalUrl(checkUrl);
+                    if (!opened) {
+                        showPolicyError(getContent('policy.messages.openFailed', ''));
+                        return;
+                    }
+                }
+
                 if (res.ok) {
-                    const copied = await copyToClipboard(res.primary);
                     if (copied) showCopyInfo(fmt(getContent('policy.messages.copiedPrimary', ''), { primary: res.primary, offlineNote }));
                     else showCopyInfo(fmt(getContent('policy.messages.openingManual', ''), { offlineNote }));
                 } else {
@@ -4975,6 +5127,17 @@
             if (openSameLink) {
                 openSameLink.href = checkUrl;
                 openSameLink.addEventListener('click', handleOpenCheck);
+            }
+            if (canOpenInApp) {
+                document.querySelectorAll('#pagePolicy a[href]').forEach(a => {
+                    if (a === openLink || a === openSameLink) return;
+                    const href = a.getAttribute('href') || '';
+                    if (href.indexOf('nsis.ru/products/osago/check') === -1) return;
+                    a.addEventListener('click', async (ev) => {
+                        ev.preventDefault();
+                        if (!(await openPolicyInApp())) openExternalUrl(checkUrl);
+                    });
+                });
             }
             setPolicyTab('vehicle');
         }

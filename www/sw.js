@@ -1,5 +1,8 @@
-﻿const CACHE_NAME = 'gai-coap-v29';
+﻿const CACHE_NAME = 'gai-coap-v31';
 const CACHE_PREFIX = 'gai-coap-';
+const REMOTE_TILE_CACHE = 'gai-map-tiles-v1';
+const REMOTE_TILE_CACHE_LIMIT = 6000;
+const REMOTE_TILE_PATTERN = /^https:\/\/tile\.openstreetmap\.org\/\d+\/\d+\/\d+\.png$/;
 // РўР°Р№РјР°СѓС‚ СЃРµС‚Рё РґР»СЏ РЅР°РІРёРіР°С†РёРё/РґР°РЅРЅС‹С…: РЅР° РїР»РѕС…РѕР№ СЃРµС‚Рё Р±С‹СЃС‚СЂРѕ РїРµСЂРµС…РѕРґРёРј РЅР° РєСЌС€
 const NAV_TIMEOUT_MS = 3500;
 const DATA_TIMEOUT_MS = 4000;
@@ -123,11 +126,41 @@ self.addEventListener('activate', event => {
   );
 });
 
+async function respondRemoteTile(request) {
+  const cache = await caches.open(REMOTE_TILE_CACHE);
+  const cached = await cache.match(request, { ignoreSearch: true });
+  if (cached) return cached;
+  try {
+    const response = await fetch(request);
+    if (response && response.ok) {
+      const copy = response.clone();
+      cache.put(request, copy)
+        .then(async () => {
+          const keys = await cache.keys();
+          if (keys.length > REMOTE_TILE_CACHE_LIMIT) {
+            await Promise.all(keys.slice(0, keys.length - REMOTE_TILE_CACHE_LIMIT).map(key => cache.delete(key)));
+          }
+        })
+        .catch(() => {});
+    }
+    return response;
+  } catch (err) {
+    return new Response('', { status: 504, statusText: 'Offline' });
+  }
+}
+
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
   const isSameOrigin = url.origin === self.location.origin;
+
+  // Remote detail map tiles (OpenStreetMap Standard): cache-first and persistent
+  // across SW updates so areas viewed once stay sharp offline.
+  if (!isSameOrigin && REMOTE_TILE_PATTERN.test(url.href)) {
+    event.respondWith(respondRemoteTile(event.request));
+    return;
+  }
 
   // Р’РЅРµС€РЅРёРµ Р·Р°РїСЂРѕСЃС‹ (РќРЎРРЎ, Overpass Рё С‚.Рї.) РЅРµ РїРµСЂРµС…РІР°С‚С‹РІР°РµРј вЂ” РѕРЅРё РѕРЅР»Р°Р№РЅ РїРѕ РїСЂРёСЂРѕРґРµ
   if (!isSameOrigin) return;

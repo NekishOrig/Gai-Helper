@@ -2,6 +2,10 @@ import UIKit
 import CoreGraphics
 import ImageIO
 
+private final class MapDataBox: @unchecked Sendable {
+    var data: Data?
+}
+
 protocol NativeMapViewListener: AnyObject {
     func nativeMapStateChanged(lat: Double, lon: Double, zoom: Float, panned: Bool, zoomed: Bool)
     func nativeMapLocateRequested()
@@ -70,6 +74,17 @@ final class NativeMapView: UIView {
     private var tileSets: [TileSet] = []
     private var tilePaths: [String: String] = [:]
     private var levelBounds: [Int: LevelBounds] = [:]
+    private var remoteTilesEnabled = false
+    private var remoteTileUrlTemplate = ""
+    private var remoteMinZoom = 11
+    private var remoteMaxZoom = 17
+    private var remoteRetryAfter: [String: TimeInterval] = [:]
+    private let remoteTileDir: URL = {
+        let fm = FileManager.default
+        let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSTemporaryDirectory())
+        return base.appendingPathComponent("GaiMapTiles", isDirectory: true)
+    }()
 
     // ---- Состояние вида ----
     private var lat = 61.25
@@ -225,12 +240,26 @@ final class NativeMapView: UIView {
         tileSets.removeAll()
         tilePaths.removeAll()
         levelBounds.removeAll()
+        remoteTilesEnabled = false
+        remoteTileUrlTemplate = ""
+        remoteMinZoom = 11
+        remoteMaxZoom = 17
+        remoteRetryAfter.removeAll()
 
         if let tiles = meta["tiles"] as? [String: Any] {
             minZoom = max(1, Self.intValue(tiles["min_zoom"]) ?? 8)
             maxZoom = max(minZoom, min(20, Self.intValue(tiles["max_zoom"]) ?? 17))
             defaultZoom = max(minZoom, min(maxZoom, Self.intValue(tiles["default_zoom"]) ?? 11))
             tileSize = max(64, Self.intValue(tiles["tile_size_px"]) ?? 256)
+            if let remote = tiles["remote"] as? [String: Any] {
+                let enabled = (remote["enabled"] as? Bool) ?? true
+                if enabled, let url = remote["url"] as? String, !url.isEmpty {
+                    remoteTilesEnabled = true
+                    remoteTileUrlTemplate = url
+                    remoteMinZoom = max(minZoom, Self.intValue(remote["min_zoom"]) ?? 11)
+                    remoteMaxZoom = min(maxZoom, max(remoteMinZoom, Self.intValue(remote["max_zoom"]) ?? maxZoom))
+                }
+            }
             if let sets = tiles["offline_sets"] as? [Any] {
                 for item in sets {
                     guard let setObj = item as? [String: Any] else { continue }
@@ -723,6 +752,99 @@ final class NativeMapView: UIView {
         return !failedTiles.contains(path)
     }
 
+    private func isRemoteEligible(_ level: Int, _ x: Int, _ y: Int) -> Bool {
+        guard remoteTilesEnabled, level >= remoteMinZoom, level <= remoteMaxZoom else { return false }
+        let n = 1 << level
+        return x >= 0 && y >= 0 && x < n && y < n
+    }
+
+    private func remoteTileKey(_ level: Int, _ x: Int, _ y: Int) -> String {
+        return "remote:\(level)/\(x)/\(y)"
+    }
+
+    private func remoteTileFile(_ level: Int, _ x: Int, _ y: Int) -> URL {
+        return remoteTileDir
+            .appendingPathComponent(String(level), isDirectory: true)
+            .appendingPathComponent(String(x), isDirectory: true)
+            .appendingPathComponent("\(y).png", isDirectory: false)
+    }
+
+    private func hasRequestableRemote(_ level: Int, _ x: Int, _ y: Int) -> Bool {
+        guard isRemoteEligible(level, x, y) else { return false }
+        if let retry = remoteRetryAfter[remoteTileKey(level, x, y)], CACurrentMediaTime() < retry { return false }
+        return true
+    }
+
+    private func getCachedRemoteImage(_ level: Int, _ x: Int, _ y: Int) -> UIImage? {
+        return tileCache.object(forKey: remoteTileKey(level, x, y) as NSString)
+    }
+
+    private func resolveRemoteImage(_ level: Int, _ x: Int, _ y: Int) -> UIImage? {
+        let key = remoteTileKey(level, x, y)
+        if let cached = tileCache.object(forKey: key as NSString) { return cached }
+        if !hasRequestableRemote(level, x, y) { return nil }
+        requestRemoteTile(level, x, y)
+        return nil
+    }
+
+    private static func fetchRemoteTileData(_ url: URL) -> Data? {
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
+        request.setValue("GaiHelper/1.0 (iOS; offline map tile cache)", forHTTPHeaderField: "User-Agent")
+        request.setValue("image/png,image/*;q=0.8,*/*;q=0.5", forHTTPHeaderField: "Accept")
+        let sem = DispatchSemaphore(value: 0)
+        let box = MapDataBox()
+        URLSession.shared.dataTask(with: request) { data, response, _ in
+            defer { sem.signal() }
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return }
+            if let mime = http.mimeType, !mime.lowercased().hasPrefix("image/") { return }
+            guard let data = data, !data.isEmpty, data.count < 2 * 1024 * 1024 else { return }
+            box.data = data
+        }.resume()
+        _ = sem.wait(timeout: .now() + 15)
+        return box.data
+    }
+
+    private func requestRemoteTile(_ level: Int, _ x: Int, _ y: Int) {
+        let key = remoteTileKey(level, x, y)
+        if pendingTiles.contains(key) || !isRemoteEligible(level, x, y) { return }
+        if let retry = remoteRetryAfter[key], CACurrentMediaTime() < retry { return }
+        pendingTiles.insert(key)
+        let file = remoteTileFile(level, x, y)
+        let urlString = remoteTileUrlTemplate
+            .replacingOccurrences(of: "{z}", with: String(level))
+            .replacingOccurrences(of: "{x}", with: String(x))
+            .replacingOccurrences(of: "{y}", with: String(y))
+        tileQueue.async { [weak self] in
+            var image: UIImage? = nil
+            let fm = FileManager.default
+            if fm.fileExists(atPath: file.path), let diskImage = UIImage(contentsOfFile: file.path) {
+                image = diskImage
+            } else if let url = URL(string: urlString), let data = Self.fetchRemoteTileData(url) {
+                let dir = file.deletingLastPathComponent()
+                try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+                try? data.write(to: file, options: .atomic)
+                image = UIImage(data: data)
+            }
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.pendingTiles.remove(key)
+                if self.destroyed { return }
+                if let image = image {
+                    self.remoteRetryAfter.removeValue(forKey: key)
+                    self.tileCache.setObject(image, forKey: key as NSString, cost: self.imageCost(image))
+                } else {
+                    let delay: TimeInterval = 15
+                    self.remoteRetryAfter[key] = CACurrentMediaTime() + delay
+                    DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                        guard let self = self, !self.destroyed else { return }
+                        self.setNeedsDisplay()
+                    }
+                }
+                self.setNeedsDisplay()
+            }
+        }
+    }
+
     /// Рисует тайлы целевого уровня, а для каждого из них берёт самый чёткий
     /// доступный тайл-предок (если детального тайла нет в офлайн-наборе или он
     /// ещё не загрузился). Так вместо растянутого z10 подставляется z16/z15/...,
@@ -747,17 +869,30 @@ final class NativeMapView: UIView {
                 var usedLevel = -1
                 var usedX = 0
                 var usedY = 0
-                var requestedTop = false
+                var bundledSlotUsed = false
+                var remoteSlotUsed = false
                 for level in stride(from: targetLevel, through: lowestLevel, by: -1) {
                     let delta = targetLevel - level
                     let ax = x >> delta
                     let ay = y >> delta
-                    guard let path = tilePaths[tileKey(level, ax, ay)] else { continue }
-                    if !requestedTop && hasRequestableTile(level, ax, ay) {
-                        image = getTileImage(path)
-                        requestedTop = true
+                    let key = tileKey(level, ax, ay)
+                    let bundledPath = tilePaths[key]
+                    let remote = bundledPath == nil && isRemoteEligible(level, ax, ay)
+                    if bundledPath == nil && !remote { continue }
+                    if let path = bundledPath {
+                        if !bundledSlotUsed {
+                            image = getTileImage(path)
+                            bundledSlotUsed = true
+                        } else {
+                            image = tileCache.object(forKey: path as NSString)
+                        }
                     } else {
-                        image = tileCache.object(forKey: path as NSString)
+                        if !remoteSlotUsed {
+                            image = resolveRemoteImage(level, ax, ay)
+                            remoteSlotUsed = true
+                        } else {
+                            image = getCachedRemoteImage(level, ax, ay)
+                        }
                     }
                     if image != nil {
                         usedLevel = level
@@ -1366,6 +1501,7 @@ final class NativeMapView: UIView {
         tilePaths.removeAll()
         tileSets.removeAll()
         levelBounds.removeAll()
+        remoteRetryAfter.removeAll()
         activeTouches.removeAll()
         listener = nil
     }

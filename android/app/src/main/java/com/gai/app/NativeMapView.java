@@ -32,7 +32,12 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -90,6 +95,12 @@ public class NativeMapView extends View {
     private final HashMap<String, String> tilePaths = new HashMap<>();
     private final HashMap<String, String> hdTilePaths = new HashMap<>();
     private final HashMap<Integer, int[]> levelBounds = new HashMap<>();
+    private boolean remoteTilesEnabled = false;
+    private String remoteTileUrlTemplate = "";
+    private int remoteMinZoom = 11;
+    private int remoteMaxZoom = 17;
+    private final HashMap<String, Long> remoteRetryAfter = new HashMap<>();
+    private File remoteTileDir = null;
 
     // ---- Состояние вида ----
     private double lat = 61.25;
@@ -258,11 +269,26 @@ public class NativeMapView extends View {
         tilePaths.clear();
         hdTilePaths.clear();
         levelBounds.clear();
+        remoteTilesEnabled = false;
+        remoteTileUrlTemplate = "";
+        remoteMinZoom = 11;
+        remoteMaxZoom = 17;
+        remoteRetryAfter.clear();
         if (tiles != null) {
             minZoom = Math.max(1, tiles.optInt("min_zoom", 8));
             maxZoom = Math.max(minZoom, Math.min(20, tiles.optInt("max_zoom", 17)));
             defaultZoom = Math.max(minZoom, Math.min(maxZoom, tiles.optInt("default_zoom", 11)));
             tileSize = Math.max(64, tiles.optInt("tile_size_px", 256));
+            JSONObject remote = tiles.optJSONObject("remote");
+            if (remote != null && remote.optBoolean("enabled", true)) {
+                String remoteUrl = remote.optString("url", "");
+                if (remoteUrl != null && !remoteUrl.isEmpty()) {
+                    remoteTilesEnabled = true;
+                    remoteTileUrlTemplate = remoteUrl;
+                    remoteMinZoom = Math.max(minZoom, remote.optInt("min_zoom", 11));
+                    remoteMaxZoom = Math.min(maxZoom, Math.max(remoteMinZoom, remote.optInt("max_zoom", maxZoom)));
+                }
+            }
             JSONArray sets = tiles.optJSONArray("offline_sets");
             if (sets != null) {
                 for (int i = 0; i < sets.length(); i++) {
@@ -811,6 +837,134 @@ public class NativeMapView extends View {
         return path != null && !failedTiles.contains(path);
     }
 
+    private boolean isRemoteEligible(int level, int x, int y) {
+        if (!remoteTilesEnabled || level < remoteMinZoom || level > remoteMaxZoom) return false;
+        int n = 1 << level;
+        return x >= 0 && y >= 0 && x < n && y < n;
+    }
+
+    private String remoteTileKey(int level, int x, int y) {
+        return "remote:" + level + "/" + x + "/" + y;
+    }
+
+    private File remoteTileFile(int level, int x, int y) {
+        File base = remoteTileDir;
+        if (base == null) {
+            base = new File(getContext().getFilesDir(), "map-tiles");
+            remoteTileDir = base;
+        }
+        return new File(new File(new File(base, String.valueOf(level)), String.valueOf(x)), y + ".png");
+    }
+
+    private boolean hasRequestableRemote(int level, int x, int y) {
+        if (!isRemoteEligible(level, x, y)) return false;
+        Long retryAfter = remoteRetryAfter.get(remoteTileKey(level, x, y));
+        return retryAfter == null || System.currentTimeMillis() >= retryAfter;
+    }
+
+    private Bitmap getCachedRemoteBitmap(int level, int x, int y) {
+        return tileCache.get(remoteTileKey(level, x, y));
+    }
+
+    private Bitmap resolveRemoteBitmap(int level, int x, int y) {
+        String key = remoteTileKey(level, x, y);
+        Bitmap cached = tileCache.get(key);
+        if (cached != null) return cached;
+        if (!hasRequestableRemote(level, x, y)) return null;
+        requestRemoteTile(level, x, y);
+        return null;
+    }
+
+    private void requestRemoteTile(final int level, final int x, final int y) {
+        final String key = remoteTileKey(level, x, y);
+        if (pendingTiles.contains(key) || !isRemoteEligible(level, x, y)) return;
+        if (!hasRequestableRemote(level, x, y)) return;
+        pendingTiles.add(key);
+        final File file = remoteTileFile(level, x, y);
+        executor.execute(() -> {
+            Bitmap bmp = null;
+            if (file.exists() && file.length() > 0) {
+                bmp = BitmapFactory.decodeFile(file.getAbsolutePath());
+            }
+            if (bmp == null) {
+                byte[] data = downloadRemoteTile(level, x, y);
+                if (data != null && data.length > 0) {
+                    try {
+                        File parent = file.getParentFile();
+                        if (parent != null) parent.mkdirs();
+                        File tmp = new File(file.getAbsolutePath() + ".part");
+                        try (FileOutputStream out = new FileOutputStream(tmp)) {
+                            out.write(data);
+                        }
+                        if (!tmp.renameTo(file)) {
+                            if (file.exists()) file.delete();
+                            if (!tmp.renameTo(file)) tmp.delete();
+                        }
+                    } catch (Exception ignored) {
+                        // decode from memory even if disk write failed
+                    }
+                    bmp = BitmapFactory.decodeByteArray(data, 0, data.length);
+                }
+            }
+            final Bitmap result = bmp;
+            mainHandler.post(() -> {
+                pendingTiles.remove(key);
+                if (destroyed) {
+                    if (result != null) result.recycle();
+                    return;
+                }
+                if (result != null) {
+                    remoteRetryAfter.remove(key);
+                    tileCache.put(key, result);
+                } else {
+                    long delay = 15000L;
+                    remoteRetryAfter.put(key, System.currentTimeMillis() + delay);
+                    mainHandler.postDelayed(() -> {
+                        if (!destroyed) invalidate();
+                    }, delay);
+                }
+                invalidate();
+            });
+        });
+    }
+
+    private byte[] downloadRemoteTile(int level, int x, int y) {
+        if (!remoteTilesEnabled || remoteTileUrlTemplate.isEmpty()) return null;
+        HttpURLConnection conn = null;
+        try {
+            String urlStr = remoteTileUrlTemplate
+                    .replace("{z}", String.valueOf(level))
+                    .replace("{x}", String.valueOf(x))
+                    .replace("{y}", String.valueOf(y));
+            URL url = new URL(urlStr);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(10000);
+            conn.setInstanceFollowRedirects(true);
+            conn.setRequestProperty("User-Agent", "GaiHelper/1.0 (Android; offline map tile cache)");
+            conn.setRequestProperty("Accept", "image/png,image/*;q=0.8,*/*;q=0.5");
+            if (conn.getResponseCode() != 200) return null;
+            String contentType = conn.getContentType();
+            if (contentType != null && !contentType.toLowerCase(Locale.US).startsWith("image/")) return null;
+            try (InputStream in = conn.getInputStream()) {
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int n;
+                int total = 0;
+                while ((n = in.read(buf)) > 0) {
+                    total += n;
+                    if (total > 2 * 1024 * 1024) return null;
+                    bos.write(buf, 0, n);
+                }
+                return bos.toByteArray();
+            }
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
     /**
      * Рисует тайлы целевого уровня, а для каждого из них берёт самый чёткий
      * доступный тайл-предок (если детального тайла нет в офлайн-наборе или он
@@ -834,18 +988,30 @@ public class NativeMapView extends View {
             for (int y = minY; y <= maxY; y++) {
                 Bitmap bmp = null;
                 int usedLevel = -1, usedX = 0, usedY = 0;
-                boolean requestedTop = false;
+                boolean bundledSlotUsed = false;
+                boolean remoteSlotUsed = false;
                 for (int level = targetLevel; level >= lowestLevel; level--) {
                     int delta = targetLevel - level;
                     int ax = x >> delta;
                     int ay = y >> delta;
                     String key = tileKey(level, ax, ay);
-                    if (!tilePaths.containsKey(key) && !hdTilePaths.containsKey(key)) continue;
-                    if (!requestedTop && hasRequestableTile(level, ax, ay)) {
-                        bmp = resolveTileBitmap(level, ax, ay);
-                        requestedTop = true;
+                    boolean bundled = tilePaths.containsKey(key) || hdTilePaths.containsKey(key);
+                    boolean remote = !bundled && isRemoteEligible(level, ax, ay);
+                    if (!bundled && !remote) continue;
+                    if (bundled) {
+                        if (!bundledSlotUsed) {
+                            bmp = resolveTileBitmap(level, ax, ay);
+                            bundledSlotUsed = true;
+                        } else {
+                            bmp = getCachedTileBitmap(level, ax, ay);
+                        }
                     } else {
-                        bmp = getCachedTileBitmap(level, ax, ay);
+                        if (!remoteSlotUsed) {
+                            bmp = resolveRemoteBitmap(level, ax, ay);
+                            remoteSlotUsed = true;
+                        } else {
+                            bmp = getCachedRemoteBitmap(level, ax, ay);
+                        }
                     }
                     if (bmp != null) {
                         usedLevel = level;
@@ -1319,5 +1485,6 @@ public class NativeMapView extends View {
         hdTilePaths.clear();
         tileSets.clear();
         levelBounds.clear();
+        remoteRetryAfter.clear();
     }
 }
