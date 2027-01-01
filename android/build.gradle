@@ -24,6 +24,17 @@ allprojects {
     }
 }
 
+// Gradle 10: неявный поиск свойств в родительском проекте (в т.ч. через project.hasProperty())
+// запрещён. Плагины Capacitor 8 и сгенерированные cordova-скрипты ищут версии через
+// hasProperty() в подпроектах — объявляем им локальные копии ext-свойств из variables.gradle.
+subprojects {
+    rootProject.ext.properties.each { key, value ->
+        if (key != 'ext' && !ext.has(key)) {
+            ext[key] = value
+        }
+    }
+}
+
 task clean(type: Delete) {
     delete rootProject.buildDir
 }
