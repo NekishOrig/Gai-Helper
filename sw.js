@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = 'gai-coap-v42';
+﻿const CACHE_NAME = 'gai-coap-v43';
 const CACHE_PREFIX = 'gai-coap-';
 const REMOTE_TILE_CACHE = 'gai-map-tiles-v2';
 const OLD_REMOTE_TILE_CACHES = ['gai-map-tiles-v1'];
@@ -32,6 +32,7 @@ const assetsToCache = [
   './data/content.json',
   './data/versions.json',
   './data/pdd.json',
+  './data/rights.json',
   './data/fz.json',
   './data/orders.json',
   './data/road_offline.json',
@@ -269,6 +270,7 @@ self.addEventListener('fetch', event => {
     url.pathname.endsWith('/data/content.json') ||
     url.pathname.endsWith('/data/versions.json') ||
     url.pathname.endsWith('/data/pdd.json') ||
+    url.pathname.endsWith('/data/rights.json') ||
     url.pathname.endsWith('/data/fz.json') ||
     url.pathname.endsWith('/data/orders.json') ||
     url.pathname.endsWith('/data/road_offline.json') ||
