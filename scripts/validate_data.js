@@ -744,6 +744,170 @@ function validateSettlements() {
 }
 
 // ---------------------------------------------------------------------------
+// content.json (секция fuel — калькулятор топлива)
+// ---------------------------------------------------------------------------
+function validateFuelSection(file, fuel, data) {
+  checkRequiredStrings(file, fuel, [
+    'title', 'badge', 'subtitle', 'infoTitle', 'infoHtml', 'modeAria'
+  ], 'fuel');
+
+  if (isObject(data.nav)) {
+    if (!isObject(data.nav.fuel)) {
+      fail(file, 'nav.fuel: отсутствует объект');
+    } else {
+      checkRequiredStrings(file, data.nav.fuel, ['short', 'long'], 'nav.fuel');
+    }
+  }
+
+  if (!isObject(fuel.modes)) {
+    fail(file, 'fuel.modes: отсутствует объект');
+  } else {
+    const modes = fuel.modes;
+    if (!Array.isArray(modes.order) || modes.order.length === 0) {
+      fail(file, 'fuel.modes.order должен быть непустым массивом');
+    } else {
+      modes.order.forEach((modeId, index) => {
+        if (!isNonEmptyString(modeId) || !isObject(modes[modeId])) {
+          fail(file, `fuel.modes.order[${index}]: режим "${modeId}" не описан в fuel.modes`);
+          return;
+        }
+        const mode = modes[modeId];
+        checkRequiredStrings(file, mode, ['label', 'icon'], `fuel.modes.${modeId}`);
+        if (!Array.isArray(mode.fields) || mode.fields.length === 0) {
+          fail(file, `fuel.modes.${modeId}.fields должен быть непустым массивом`);
+        }
+        if (!Array.isArray(mode.results) || mode.results.length === 0) {
+          fail(file, `fuel.modes.${modeId}.results должен быть непустым массивом`);
+        }
+      });
+    }
+  }
+
+  if (!isObject(fuel.fields)) {
+    fail(file, 'fuel.fields: отсутствует объект');
+  } else {
+    for (const [key, field] of Object.entries(fuel.fields)) {
+      const ctx = `fuel.fields.${key}`;
+      if (!isObject(field)) {
+        fail(file, `${ctx}: должен быть объектом`);
+        continue;
+      }
+      checkRequiredStrings(file, field, ['label'], ctx);
+      if (key === 'roundTrip') {
+        checkRequiredStrings(file, field, ['hint', 'icon'], ctx);
+        if (!isFiniteNumber(field.factor) || field.factor <= 1) {
+          fail(file, `${ctx}.factor должен быть числом больше 1`);
+        }
+        continue;
+      }
+      checkRequiredStrings(file, field, ['label', 'unit', 'placeholder', 'hint'], ctx);
+      if (!isFiniteNumber(field.min) || field.min < 0) {
+        fail(file, `${ctx}.min должен быть неотрицательным числом`);
+      }
+      if (!isFiniteNumber(field.max) || field.max <= 0) {
+        fail(file, `${ctx}.max должен быть положительным числом`);
+      }
+      if (isFiniteNumber(field.min) && isFiniteNumber(field.max) && field.min > field.max) {
+        fail(file, `${ctx}: min не может быть больше max`);
+      }
+      if (typeof field.required !== 'boolean') {
+        fail(file, `${ctx}.required должен быть boolean`);
+      }
+      if (!Number.isInteger(field.decimals) || field.decimals < 0 || field.decimals > 6) {
+        fail(file, `${ctx}.decimals должен быть целым числом от 0 до 6`);
+      }
+    }
+    if (isObject(fuel.modes) && Array.isArray(fuel.modes.order)) {
+      for (const modeId of fuel.modes.order) {
+        const mode = fuel.modes[modeId];
+        if (!isObject(mode) || !Array.isArray(mode.fields)) continue;
+        for (const key of mode.fields) {
+          if (!Object.prototype.hasOwnProperty.call(fuel.fields, key)) {
+            fail(file, `fuel.modes.${modeId}.fields: поле "${key}" не описано в fuel.fields`);
+          }
+        }
+      }
+    }
+  }
+
+  if (!isObject(fuel.results)) {
+    fail(file, 'fuel.results: отсутствует объект');
+  } else {
+    checkRequiredStrings(file, fuel.results, ['title', 'empty'], 'fuel.results');
+    if (!isObject(fuel.results.items) || Object.keys(fuel.results.items).length === 0) {
+      fail(file, 'fuel.results.items должен быть непустым объектом');
+    } else {
+      for (const [key, item] of Object.entries(fuel.results.items)) {
+        const ctx = `fuel.results.items.${key}`;
+        if (!isObject(item)) {
+          fail(file, `${ctx}: должен быть объектом`);
+          continue;
+        }
+        checkRequiredStrings(file, item, ['label', 'unit', 'icon'], ctx);
+        if (!Number.isInteger(item.decimals) || item.decimals < 0 || item.decimals > 6) {
+          fail(file, `${ctx}.decimals должен быть целым числом от 0 до 6`);
+        }
+      }
+      if (isObject(fuel.modes) && Array.isArray(fuel.modes.order)) {
+        for (const modeId of fuel.modes.order) {
+          const mode = fuel.modes[modeId];
+          if (!isObject(mode) || !Array.isArray(mode.results)) continue;
+          for (const key of mode.results) {
+            if (!Object.prototype.hasOwnProperty.call(fuel.results.items, key)) {
+              fail(file, `fuel.modes.${modeId}.results: результат "${key}" не описан в fuel.results.items`);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (!isObject(fuel.defaults)) {
+    fail(file, 'fuel.defaults: отсутствует объект');
+  } else if (isObject(fuel.modes) && Array.isArray(fuel.modes.order) && !fuel.modes.order.includes(fuel.defaults.mode)) {
+    fail(file, 'fuel.defaults.mode должен входить в fuel.modes.order');
+  }
+
+  if (!isObject(fuel.format)) {
+    fail(file, 'fuel.format: отсутствует объект');
+  } else {
+    checkRequiredStrings(file, fuel.format, ['locale'], 'fuel.format');
+  }
+  if (!isObject(fuel.settings)) {
+    fail(file, 'fuel.settings: отсутствует объект');
+  } else {
+    checkRequiredStrings(file, fuel.settings, ['storageKey'], 'fuel.settings');
+  }
+  if (!isObject(fuel.actions)) {
+    fail(file, 'fuel.actions: отсутствует объект');
+  } else {
+    checkRequiredStrings(file, fuel.actions, ['calculate', 'reset'], 'fuel.actions');
+  }
+  if (!isObject(fuel.errors)) {
+    fail(file, 'fuel.errors: отсутствует объект');
+  } else {
+    checkRequiredStrings(file, fuel.errors, ['required', 'number', 'min', 'max'], 'fuel.errors');
+    if (isNonEmptyString(fuel.errors.required) && !fuel.errors.required.includes('{field}')) {
+      fail(file, 'fuel.errors.required должен содержать плейсхолдер {field}');
+    }
+    if (isNonEmptyString(fuel.errors.number) && !fuel.errors.number.includes('{field}')) {
+      fail(file, 'fuel.errors.number должен содержать плейсхолдер {field}');
+    }
+    if (isNonEmptyString(fuel.errors.min) && (!fuel.errors.min.includes('{field}') || !fuel.errors.min.includes('{min}'))) {
+      fail(file, 'fuel.errors.min должен содержать плейсхолдеры {field} и {min}');
+    }
+    if (isNonEmptyString(fuel.errors.max) && (!fuel.errors.max.includes('{field}') || !fuel.errors.max.includes('{max}'))) {
+      fail(file, 'fuel.errors.max должен содержать плейсхолдеры {field} и {max}');
+    }
+  }
+  if (!isObject(fuel.notes)) {
+    fail(file, 'fuel.notes: отсутствует объект');
+  } else {
+    checkRequiredStrings(file, fuel.notes, ['saved', 'disclaimer'], 'fuel.notes');
+  }
+}
+
+// ---------------------------------------------------------------------------
 // content.json (секция updates)
 // ---------------------------------------------------------------------------
 function validateContent() {
@@ -784,6 +948,12 @@ function validateContent() {
         fail(file, 'updates.banner.kbText должен содержать плейсхолдер {version}');
       }
     }
+  }
+
+  if (!isObject(data.fuel)) {
+    fail(file, 'отсутствует объект fuel (калькулятор топлива)');
+  } else {
+    validateFuelSection(file, data.fuel, data);
   }
 
   return {};
