@@ -9,6 +9,13 @@ import Capacitor
 class MainViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
+        // Без упругого overscroll: страница не «съезжает» на краях прокрутки,
+        // а нативная карта не выходит за рамку #mapWrap.
+        if let scrollView = webView?.scrollView {
+            scrollView.bounces = false
+            scrollView.alwaysBounceVertical = false
+            scrollView.alwaysBounceHorizontal = false
+        }
         bridge?.registerPluginInstance(NativeMapPlugin())
         bridge?.registerPluginInstance(AppUpdatePlugin())
     }

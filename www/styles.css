@@ -8,6 +8,30 @@ body {
     overflow-wrap: break-word;
 }
 
+/* Запрещаем упругое перепрокручивание/растягивание на краях страницы:
+   в WebView/WKWebView из-за него «съезжает» контент при прокрутке до упора,
+   а нативная карта рассинхронизируется с рамкой #mapWrap. */
+html, body {
+    overscroll-behavior: none;
+}
+
+/* Подсветка элементов фабулы только при настоящем наведении:
+   на сенсорных экранах hover «залипает» и закрашивает выбранную/открытую фабулу. */
+@media (hover: hover) {
+    .fabula-toggle:hover {
+        background-color: rgba(219, 234, 254, 0.6);
+    }
+    .dark .fabula-toggle:hover {
+        background-color: rgba(30, 41, 59, 0.6);
+    }
+    .fabula-copy-btn:hover {
+        background-color: #eff6ff;
+    }
+    .dark .fabula-copy-btn:hover {
+        background-color: #1e293b;
+    }
+}
+
 /* Аккуратные переносы по всему сайту: заголовки без «висячих» слов,
    абзацы без одиночных слов в последней строке (где поддерживается браузером) */
 h1, h2, h3, h4 {

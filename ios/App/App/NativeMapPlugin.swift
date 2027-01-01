@@ -149,13 +149,13 @@ public class NativeMapPlugin: CAPPlugin, CAPBridgedPlugin {
                 if scrollObserver == nil {
                     scrollObserver = webView.scrollView.observe(\.contentOffset, options: [.new]) { [weak self] scrollView, _ in
                         guard let self = self, !self.destroyed, self.scrollSnapshot != nil else { return }
-                        let live = scrollView.contentOffset.y - self.scrollBaseOffsetY
+                        let live = self.clampedLiveScroll(scrollView)
                         if Thread.isMainThread {
                             self.applyScrollSnapshot(liveScroll: live)
                         } else {
                             DispatchQueue.main.async { [weak self] in
                                 guard let self = self, !self.destroyed, self.scrollSnapshot != nil else { return }
-                                self.applyScrollSnapshot(liveScroll: scrollView.contentOffset.y - self.scrollBaseOffsetY)
+                                self.applyScrollSnapshot(liveScroll: self.clampedLiveScroll(scrollView))
                             }
                         }
                     }
@@ -192,7 +192,7 @@ public class NativeMapPlugin: CAPPlugin, CAPBridgedPlugin {
                 clipBottom: CGFloat(number(data["clipBottom"]) ?? 0)
             )
             scrollSnapshot = snap
-            let live = (observedScrollView?.contentOffset.y ?? scrollBaseOffsetY) - scrollBaseOffsetY
+            let live = observedScrollView.map { self.clampedLiveScroll($0) } ?? 0
             applyScrollSnapshot(liveScroll: live)
             call.resolve()
             return
@@ -215,6 +215,15 @@ public class NativeMapPlugin: CAPPlugin, CAPBridgedPlugin {
             vpH: CGFloat(number(data["viewportH"]) ?? 0)
         )
         call.resolve()
+    }
+
+    /// Смещение прокрутки относительно позиции при монтировании, ограниченное
+    /// допустимым диапазоном (защита от bounce/overscroll на краях страницы).
+    private func clampedLiveScroll(_ scrollView: UIScrollView) -> CGFloat {
+        let minOffset = -scrollView.adjustedContentInset.top
+        let maxOffset = max(minOffset, scrollView.contentSize.height - scrollView.bounds.height + scrollView.adjustedContentInset.bottom)
+        let offset = min(max(scrollView.contentOffset.y, minOffset), maxOffset)
+        return offset - scrollBaseOffsetY
     }
 
     private func applyScrollSnapshot(liveScroll: CGFloat) {

@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "version": "2027.01.01.7",
-  "updated": "2027-01-01T10:53:04.015Z",
+  "version": "2027.01.01.16",
+  "updated": "2027-01-01T13:42:43.804Z",
   "baseUrl": "",
   "files": {
     "content.json": {
@@ -9,20 +9,20 @@
       "size": 49725
     },
     "pdd.json": {
-      "sha256": "c735c2b9609eecb950b7c68536799276dcf768d3528c59c786f58ae90fe93383",
-      "size": 240915
+      "sha256": "bfa91bdd9e7e9944e5803c74ab20f9a39f90c16e3beebf6dd002765e549ad0be",
+      "size": 409824
     },
     "rights.json": {
       "sha256": "7a937d95014fb0a0948288cf48a1fc33a9a0fc647c991090853a354e59b43620",
       "size": 49169
     },
     "fz.json": {
-      "sha256": "4e17a1ae05cc777d495b36d0099bde6c4be43e46534cde25a853e83ff92838b0",
-      "size": 68159
+      "sha256": "a52c14e84be31c0b8be1af34e3688c9ca03f1e8d6202e0ee2e9c2a634c2854ac",
+      "size": 67847
     },
     "orders.json": {
-      "sha256": "b8737152bdb388f7b5510858225c4a0dc699d51549335528ca5672ef33b71ed7",
-      "size": 220491
+      "sha256": "4b2dbf6ffadce8b658aaa4abc75572cd0cad24cc1d1b54637abdfae7266c88f0",
+      "size": 220318
     },
     "road_offline.json": {
       "sha256": "ff3f54751ea4aee50246caa7063d53c6b83238afffa019e4424f9281dd6a44fc",
