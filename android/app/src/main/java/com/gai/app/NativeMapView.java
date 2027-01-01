@@ -213,6 +213,7 @@ public class NativeMapView extends View {
     private float activeButtonDownY = 0f;
     private ValueAnimator viewAnimator = null;
     private ValueAnimator zoomAnimator = null;
+    private ValueAnimator markerAnimator = null;
 
     // ---- Кисти ----
     private final Paint tilePaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
@@ -662,18 +663,73 @@ public class NativeMapView extends View {
                 double mla = marker.optDouble("lat", Double.NaN);
                 double mlo = marker.optDouble("lon", Double.NaN);
                 if (isFinite(mla) && isFinite(mlo)) {
-                    markerLat = mla;
-                    markerLon = mlo;
+                    setMarkerTarget(mla, mlo);
                 } else {
+                    cancelMarkerAnimator();
                     markerLat = Double.NaN;
                     markerLon = Double.NaN;
                 }
             }
         } else {
+            cancelMarkerAnimator();
             markerLat = Double.NaN;
             markerLon = Double.NaN;
         }
         invalidate();
+    }
+
+    private void cancelMarkerAnimator() {
+        if (markerAnimator != null) {
+            ValueAnimator a = markerAnimator;
+            markerAnimator = null;
+            a.cancel();
+        }
+    }
+
+    private void setMarkerTarget(final double mla, final double mlo) {
+        if (!isFinite(mla) || !isFinite(mlo)) {
+            cancelMarkerAnimator();
+            markerLat = Double.NaN;
+            markerLon = Double.NaN;
+            return;
+        }
+        if (!isFinite(markerLat) || !isFinite(markerLon)) {
+            cancelMarkerAnimator();
+            markerLat = mla;
+            markerLon = mlo;
+            return;
+        }
+        if (Math.abs(mla - markerLat) < 1e-9 && Math.abs(mlo - markerLon) < 1e-9) return;
+        final double sLat = markerLat;
+        final double sLon = markerLon;
+        cancelMarkerAnimator();
+        if (Math.abs(mla - sLat) > 2.0 || Math.abs(mlo - sLon) > 2.0) {
+            markerLat = mla;
+            markerLon = mlo;
+            return;
+        }
+        final ValueAnimator anim = ValueAnimator.ofFloat(0f, 1f);
+        anim.setDuration(350L);
+        anim.setInterpolator(new AccelerateDecelerateInterpolator());
+        anim.addUpdateListener(a -> {
+            if (markerAnimator != anim) return;
+            float t = (float) a.getAnimatedValue();
+            markerLat = sLat + (mla - sLat) * t;
+            markerLon = sLon + (mlo - sLon) * t;
+            invalidate();
+        });
+        anim.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (markerAnimator != animation) return;
+                markerAnimator = null;
+                markerLat = mla;
+                markerLon = mlo;
+                invalidate();
+            }
+        });
+        markerAnimator = anim;
+        anim.start();
     }
 
     public void setViewFromJs(JSONObject data) {
@@ -863,7 +919,7 @@ public class NativeMapView extends View {
             return;
         }
         viewAnimator = ValueAnimator.ofFloat(0f, 1f);
-        viewAnimator.setDuration(260L);
+        viewAnimator.setDuration(350L);
         viewAnimator.setInterpolator(new AccelerateDecelerateInterpolator());
         viewAnimator.addUpdateListener(a -> {
             float t = (float) a.getAnimatedValue();
@@ -1206,6 +1262,34 @@ public class NativeMapView extends View {
 
     private String remoteTileKey(int level, int x, int y) {
         return "remote:" + level + "/" + x + "/" + y;
+    }
+
+    /** Очищает кэш тайлов в памяти (вызывать на главном потоке). */
+    public void clearTileCache() {
+        tileCache.evictAll();
+        remoteRetryAfter.clear();
+        failedTileRetryAfter.clear();
+        invalidate();
+    }
+
+    /** Удаляет дисковый кэш тайлов карты (текущий и legacy-каталоги). */
+    public static void clearDiskTileCache(android.content.Context context) {
+        if (context == null) return;
+        File filesDir = context.getFilesDir();
+        if (filesDir == null) return;
+        deleteRecursive(new File(filesDir, "map-tiles-v4"));
+        deleteRecursive(new File(filesDir, "map-tiles-v3"));
+    }
+
+    private static void deleteRecursive(File target) {
+        if (target == null || !target.exists()) return;
+        if (target.isDirectory()) {
+            File[] children = target.listFiles();
+            if (children != null) {
+                for (File child : children) deleteRecursive(child);
+            }
+        }
+        target.delete();
     }
 
     private File remoteTileFile(int level, int x, int y) {
@@ -2025,6 +2109,7 @@ public class NativeMapView extends View {
     public void destroy() {
         destroyed = true;
         cancelAnimations();
+        cancelMarkerAnimator();
         tileExecutor.shutdownNow();
         remoteExecutor.shutdownNow();
         mainHandler.removeCallbacksAndMessages(null);

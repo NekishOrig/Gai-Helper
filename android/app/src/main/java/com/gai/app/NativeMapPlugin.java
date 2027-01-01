@@ -208,6 +208,19 @@ public class NativeMapPlugin extends Plugin implements NativeMapView.Listener {
     }
 
     @PluginMethod
+    public void clearTileCache(final PluginCall call) {
+        try {
+            NativeMapView.clearDiskTileCache(getContext());
+            runOnUi(() -> {
+                if (mapView != null) mapView.clearTileCache();
+            });
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Native map tile cache clear failed: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
     public void unmount(final PluginCall call) {
         runOnUi(() -> {
             if (mapView != null) {

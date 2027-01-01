@@ -279,10 +279,6 @@
                                     <p id="geoMeta" class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug" data-content="map.geo.metaInitial"></p>
                                 </div>
                             </div>
-                            <button type="button" id="geoRefresh" data-content-aria-label="map.geo.refreshAria" data-content-title="map.geo.refreshTitle"
-                                    class="flex-shrink-0 w-9 h-9 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-blue-700 dark:text-sky-300 border border-blue-100 dark:border-slate-700 transition flex items-center justify-center">
-                                <i id="geoRefreshIcon" class="fa-solid fa-rotate-right text-sm"></i>
-                            </button>
                         </div>
 
                         <!-- Километр дороги -->
@@ -318,7 +314,7 @@
                                  class="absolute inset-0 overflow-hidden touch-none select-none cursor-grab focus:outline-none focus:ring-2 focus:ring-inset focus:ring-sky-400/60">
                                 <div id="mapLibre" class="hidden absolute inset-0"></div>
                                 <!-- Обзорная карта z8 (офлайн-подложка, всегда под тайлами) -->
-                                <div id="mapOverview" class="absolute inset-0 map-overview pointer-events-none"></div>
+                                <div id="mapOverview" class="hidden absolute inset-0 map-overview pointer-events-none"></div>
                                 <!-- Слой детальных тайлов (только локальные офлайн-пакеты) -->
                                 <div id="mapTiles" class="absolute inset-0 overflow-hidden pointer-events-none"></div>
                                 <div id="mapMarker" class="hidden absolute pointer-events-none z-10" aria-hidden="true">
@@ -838,6 +834,14 @@
                         <span data-content="updates.about.githubButton"></span>
                     </button>
                 </div>
+                <div class="pt-3 border-t border-blue-100 dark:border-slate-800 space-y-2">
+                    <p class="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400" data-content="updates.about.clearDataHint"></p>
+                    <button type="button" id="aboutClearDataBtn" class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/40 border border-rose-200 dark:border-rose-900/60 text-xs font-bold transition shadow-sm disabled:opacity-60 disabled:cursor-not-allowed">
+                        <i class="fa-solid fa-trash-can text-[11px]"></i>
+                        <span data-content="updates.about.clearDataButton"></span>
+                    </button>
+                    <p id="aboutClearDataStatus" class="hidden text-xs font-medium text-blue-800 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/50 rounded-xl px-3 py-2 leading-snug" aria-live="polite"></p>
+                </div>
             </div>
             <div class="p-3.5 sm:p-4 border-t border-blue-50 dark:border-slate-800 bg-blue-50/50 dark:bg-slate-900 flex justify-end">
                 <button type="button" id="aboutCloseBtn" class="px-4 py-2 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold transition" data-content="updates.about.closeButton"></button>
@@ -867,10 +871,13 @@
             textToCopyAll: '',
             lastFocused: null,
             geoPos: null,
+            geoView: null,
             geoKind: 'loading',
+            lastKnownGeo: null,
             mapMeta: null,
             mapZoom: 8,
             mapCenter: { lat: 61.25, lon: 73.43 },
+            mapCenterReady: false,
             mapFollow: true,
             mapAutoZoomed: false,
             mapTileEls: new Map(),
@@ -1179,20 +1186,26 @@
             if (!(opts && opts.noScroll)) {
                 window.scrollTo({ top: 0, behavior: (opts && opts.instant) ? 'auto' : 'smooth' });
             }
-            // Нативная карта должна исчезнуть сразу при уходе со страницы «Карта»
-            if (page !== 'map' && isNativeMapActive()) {
-                syncNativeMapBounds(false);
+            if (page !== 'map') {
+                pauseGeoWatch();
+                // Нативная карта должна исчезнуть сразу при уходе со страницы «Карта»
+                if (isNativeMapActive()) syncNativeMapBounds(false);
             }
             // Карта на скрытой вкладке не знает своих размеров — пересчитать после показа
             if (page === 'map') {
                 requestAnimationFrame(() => {
-                    initMapLibreIfNeeded();
+                    initMapEngineIfNeeded();
                     renderMap();
                 });
-                // GPS запрашиваем только по действию пользователя (открытие вкладки карты)
-                if (!(opts && opts.skipGeo) && !state.geoRequested) {
-                    state.geoRequested = true;
-                    updateGeo();
+                // GPS запрашиваем по действию пользователя (открытие карты),
+                // при возврате на карту возобновляем сопровождение.
+                if (!(opts && opts.skipGeo)) {
+                    if (!state.geoRequested) {
+                        state.geoRequested = true;
+                        updateGeo();
+                    } else {
+                        resumeGeoWatch();
+                    }
                 }
             }
         }
@@ -1781,21 +1794,43 @@
         // ------------------------------------------------------------------
         const geoStatus = document.getElementById('geoStatus');
         const geoMeta = document.getElementById('geoMeta');
-        const geoRefresh = document.getElementById('geoRefresh');
-        const geoRefreshIcon = document.getElementById('geoRefreshIcon');
         const geoIcon = document.getElementById('geoIcon');
-        let geoBusy = false;
         let geoWatchId = null;
-        let geoRefineTimer = null;
+        let geoRetryTimer = null;
+        let geoRetryDelay = 1500;
         let geoSession = 0;
-        let geoBestFix = null;
         let geoLastError = null;
-        let lastGeoAttempt = 0;
         let geoPreserveOnFail = false;
+        let geoKmTimer = null;
+        let geoKmPending = null;
+        let geoKmPos = null;
+        let geoRenderRaf = null;
+        let geoPersistAt = 0;
+        let geoAnimRaf = null;
+        let geoAnimFrom = null;
+        let geoAnimTo = null;
+        let geoAnimStartedAt = 0;
+        let geoAnimDuration = 0;
 
         const GEO_ACCURACY_WARN_M = 100;
         const GEO_TARGET_ACCURACY_M = 50;
-        const GEO_REFINE_MAX_MS = 15000;
+        const GEO_LAST_KEY = 'gaiHelper.geo.last.v1';
+        const GEO_PERSIST_MIN_MS = 5000;
+        const GEO_KM_MIN_MOVE_M = 15;
+        const GEO_KM_HEADING_MIN_DEG = 45;
+        const GEO_KM_THROTTLE_MS = 1500;
+        const GEO_WATCH_TIMEOUT_MS = 15000;
+        const GEO_RETRY_MIN_MS = 1500;
+        const GEO_RETRY_MAX_MS = 15000;
+        const GEO_ANIM_MIN_MS = 300;
+        const GEO_ANIM_MAX_MS = 900;
+        const GEO_ANIM_SNAP_M = 5000;
+        const geoRaf = (typeof requestAnimationFrame === 'function')
+            ? (fn) => requestAnimationFrame(fn)
+            : (fn) => setTimeout(fn, 16);
+        const geoCaf = (typeof cancelAnimationFrame === 'function')
+            ? (id) => cancelAnimationFrame(id)
+            : (id) => clearTimeout(id);
 
         function setGeoState(kind, statusText, metaText) {
             state.geoKind = kind;
@@ -1821,11 +1856,148 @@
             return acc < 10 ? acc.toFixed(1).replace('.', ',') : String(Math.round(acc));
         }
 
+        function readLastGeo() {
+            try {
+                const raw = localStorage.getItem(GEO_LAST_KEY);
+                if (!raw) return null;
+                const data = JSON.parse(raw);
+                if (!data) return null;
+                const lat = Number(data.lat);
+                const lon = Number(data.lon);
+                if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+                return {
+                    lat,
+                    lon,
+                    accuracy: Number(data.accuracy) || 0,
+                    heading: Number.isFinite(Number(data.heading)) ? Number(data.heading) : null,
+                    at: Number(data.at) || 0
+                };
+            } catch (err) {
+                return null;
+            }
+        }
+
+        function persistGeoFix(fix, force) {
+            if (!fix) return;
+            const now = Date.now();
+            state.lastKnownGeo = {
+                lat: fix.lat,
+                lon: fix.lon,
+                accuracy: fix.accuracy,
+                heading: fix.heading != null ? fix.heading : null,
+                at: fix.at || now
+            };
+            if (!force && now - geoPersistAt < GEO_PERSIST_MIN_MS) return;
+            geoPersistAt = now;
+            try {
+                localStorage.setItem(GEO_LAST_KEY, JSON.stringify(state.lastKnownGeo));
+            } catch (err) { /* localStorage может быть недоступен */ }
+        }
+
+        function displayGeoPos() {
+            return state.geoView || state.geoPos;
+        }
+
+        function clearGeoRetry() {
+            if (geoRetryTimer != null) {
+                clearTimeout(geoRetryTimer);
+                geoRetryTimer = null;
+            }
+        }
+
+        function stopGeoAnimation() {
+            if (geoAnimRaf != null) {
+                try { geoCaf(geoAnimRaf); } catch (err) { /* ignore */ }
+                geoAnimRaf = null;
+            }
+            geoAnimFrom = null;
+            geoAnimTo = null;
+        }
+
+        function snapGeoViewToTarget() {
+            stopGeoAnimation();
+            state.geoView = state.geoPos
+                ? { lat: state.geoPos.lat, lon: state.geoPos.lon }
+                : null;
+        }
+
+        function stepGeoAnimation(ts) {
+            geoAnimRaf = null;
+            if (!geoAnimFrom || !geoAnimTo) return;
+            const now = (typeof ts === 'number' && Number.isFinite(ts))
+                ? ts
+                : ((typeof performance !== 'undefined' && typeof performance.now === 'function') ? performance.now() : Date.now());
+            const elapsed = Math.max(0, now - geoAnimStartedAt);
+            const t = geoAnimDuration > 0 ? Math.min(1, elapsed / geoAnimDuration) : 1;
+            const lat = geoAnimFrom.lat + (geoAnimTo.lat - geoAnimFrom.lat) * t;
+            const lon = geoAnimFrom.lon + (geoAnimTo.lon - geoAnimFrom.lon) * t;
+            state.geoView = { lat, lon };
+            followGeoOnMap(lat, lon, {});
+            scheduleGeoMapRender();
+            if (t >= 1) {
+                geoAnimFrom = null;
+                geoAnimTo = null;
+                return;
+            }
+            geoAnimRaf = geoRaf(stepGeoAnimation);
+        }
+
+        function animateGeoTo(lat, lon, immediate) {
+            if (isNativeMapActive()) {
+                // Нативная карта сама плавно анимирует центр и метку.
+                stopGeoAnimation();
+                state.geoView = null;
+                followGeoOnMap(lat, lon, { animateNative: true });
+                return;
+            }
+            const prev = state.geoView || state.geoPos;
+            const validPrev = !!(prev && Number.isFinite(prev.lat) && Number.isFinite(prev.lon));
+            if (immediate || !validPrev || haversineMeters(prev.lat, prev.lon, lat, lon) > GEO_ANIM_SNAP_M) {
+                stopGeoAnimation();
+                state.geoView = { lat, lon };
+                followGeoOnMap(lat, lon, {});
+                return;
+            }
+            const moved = haversineMeters(prev.lat, prev.lon, lat, lon);
+            geoAnimFrom = { lat: prev.lat, lon: prev.lon };
+            geoAnimTo = { lat, lon };
+            geoAnimDuration = Math.max(GEO_ANIM_MIN_MS, Math.min(GEO_ANIM_MAX_MS, GEO_ANIM_MIN_MS + moved * 12));
+            geoAnimStartedAt = (typeof performance !== 'undefined' && typeof performance.now === 'function') ? performance.now() : Date.now();
+            if (geoAnimRaf == null) geoAnimRaf = geoRaf(stepGeoAnimation);
+        }
+
+        // Центр карты считается готовым только когда есть реальная позиция
+        // (текущая или последняя известная). Пока её нет — ждём фикс, а не
+        // показываем Сургут по умолчанию.
+        function markMapCenterReady() {
+            if (state.mapCenterReady) return;
+            const anchor = state.geoPos || state.lastKnownGeo;
+            const hasAnchor = !!(anchor && Number.isFinite(anchor.lat) && Number.isFinite(anchor.lon));
+            if (!hasAnchor) return;
+            state.mapCenter = { lat: anchor.lat, lon: anchor.lon };
+            state.mapCenterReady = true;
+        }
+
+        function scheduleGeoMapRender() {
+            if (geoRenderRaf != null) return;
+            const raf = (typeof requestAnimationFrame === 'function')
+                ? requestAnimationFrame
+                : (fn) => setTimeout(fn, 16);
+            geoRenderRaf = raf(() => {
+                geoRenderRaf = null;
+                if (state.currentPage === 'map') renderMap();
+            });
+        }
+
         function resetGeoOnError(reason) {
             state.geoPos = null;
+            stopGeoAnimation();
+            state.geoView = null;
             cancelKmLookup();
             setGeoState('error', getContent('map.geoMessages.unavailableStatus', ''), reason);
             setKmState('error', getContent('map.geoMessages.kmUndefinedStatus', ''), getContent('map.geoMessages.kmNeedsCoords', ''));
+            markMapCenterReady();
+            if (state.mapMeta) initMapEngineIfNeeded();
             renderMap();
         }
 
@@ -1836,72 +2008,152 @@
         }
 
         function stopGeoWatch() {
+            clearGeoRetry();
             if (geoWatchId != null && 'geolocation' in navigator) {
                 try { navigator.geolocation.clearWatch(geoWatchId); } catch (err) { /* ignore */ }
             }
             geoWatchId = null;
-            if (geoRefineTimer != null) {
-                clearTimeout(geoRefineTimer);
-                geoRefineTimer = null;
-            }
         }
 
-        function finalizeGeoFix(fix, session) {
-            if (session !== geoSession) return;
-            stopGeoWatch();
-            geoSession++;
-            const acc = fix.accuracy;
+        function bearingDegrees(lat1, lon1, lat2, lon2) {
+            const toRad = d => (d * Math.PI) / 180;
+            const y = Math.sin(toRad(lon2 - lon1)) * Math.cos(toRad(lat2));
+            const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+                Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lon2 - lon1));
+            return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+        }
+
+        function resolveFixHeading(pos, prev, lat, lon) {
+            const rawHeadingValue = pos && pos.coords ? pos.coords.heading : null;
+            const rawSpeedValue = pos && pos.coords ? pos.coords.speed : null;
+            const rawHeading = (rawHeadingValue == null || rawHeadingValue === '') ? NaN : Number(rawHeadingValue);
+            const speed = (rawSpeedValue == null || rawSpeedValue === '') ? NaN : Number(rawSpeedValue);
+            if (Number.isFinite(rawHeading) && rawHeading >= 0 && rawHeading <= 360) {
+                if (!Number.isFinite(speed) || speed >= 0.5) return rawHeading % 360;
+            }
+            if (prev && Number.isFinite(prev.lat) && Number.isFinite(prev.lon)) {
+                const moved = haversineMeters(prev.lat, prev.lon, lat, lon);
+                if (moved >= 3) return bearingDegrees(prev.lat, prev.lon, lat, lon);
+                if (prev.heading != null && Number.isFinite(prev.heading) && Date.now() - prev.at < 60000) {
+                    return prev.heading;
+                }
+            }
+            return null;
+        }
+
+        function geoAccuracyNote(acc) {
             const accText = formatAccuracy(acc);
-            const time = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
             const targetMet = acc <= GEO_TARGET_ACCURACY_M;
             const poor = acc > GEO_ACCURACY_WARN_M;
             const notes = getContent('map.geoMessages.accuracyNotes', {});
-            let accuracyNote;
-            if (targetMet) accuracyNote = fmt(notes.targetMet || '', { acc: accText, target: GEO_TARGET_ACCURACY_M });
-            else if (poor) accuracyNote = fmt(notes.poor || '', { acc: accText, target: GEO_TARGET_ACCURACY_M });
-            else accuracyNote = fmt(notes.notMet || '', { acc: accText, target: GEO_TARGET_ACCURACY_M });
-            state.geoPos = { lat: fix.lat, lon: fix.lon, accuracy: acc, at: Date.now() };
+            let note;
+            if (targetMet) note = fmt(notes.targetMet || '', { acc: accText, target: GEO_TARGET_ACCURACY_M });
+            else if (poor) note = fmt(notes.poor || '', { acc: accText, target: GEO_TARGET_ACCURACY_M });
+            else note = fmt(notes.notMet || '', { acc: accText, target: GEO_TARGET_ACCURACY_M });
+            return { accText, targetMet, poor, note };
+        }
+
+        function buildGeoMetaText(acc) {
+            const info = geoAccuracyNote(acc);
+            const time = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+            return {
+                info,
+                text: fmt(getContent('map.geoMessages.metaUpdatedAt', ''), { note: info.note, time })
+            };
+        }
+
+        function scheduleKmForPosition(lat, lon, acc, heading, force) {
+            if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+            const safeAcc = Number.isFinite(acc) && acc > 0 ? acc : 999999;
+            const rawHeading = (heading == null || heading === '') ? NaN : Number(heading);
+            const safeHeading = Number.isFinite(rawHeading) ? ((rawHeading % 360) + 360) % 360 : null;
+            geoKmPending = { lat, lon, acc: safeAcc, heading: safeHeading };
+            if (geoKmTimer != null) return;
+            const prev = geoKmPos;
+            const moved = prev ? haversineMeters(prev.lat, prev.lon, lat, lon) : Infinity;
+            const accDiff = prev ? Math.abs((prev.acc || 0) - safeAcc) : Infinity;
+            const headingDiff = (prev && prev.heading != null && safeHeading != null)
+                ? (() => { const d = Math.abs(prev.heading - safeHeading) % 360; return d > 180 ? 360 - d : d; })()
+                : 0;
+            if (!force && prev && moved < GEO_KM_MIN_MOVE_M && accDiff < 15 && headingDiff < GEO_KM_HEADING_MIN_DEG) return;
+            const delay = (!force && prev) ? GEO_KM_THROTTLE_MS : 0;
+            geoKmTimer = setTimeout(() => {
+                geoKmTimer = null;
+                const p = geoKmPending;
+                geoKmPending = null;
+                if (!p) return;
+                const last = geoKmPos;
+                const dist = last ? haversineMeters(last.lat, last.lon, p.lat, p.lon) : Infinity;
+                const aDiff = last ? Math.abs((last.acc || 0) - p.acc) : Infinity;
+                const hDiff = (last && last.heading != null && p.heading != null)
+                    ? (() => { const d = Math.abs(last.heading - p.heading) % 360; return d > 180 ? 360 - d : d; })()
+                    : 0;
+                if (last && dist < GEO_KM_MIN_MOVE_M && aDiff < 15 && hDiff < GEO_KM_HEADING_MIN_DEG) return;
+                geoKmPos = { lat: p.lat, lon: p.lon, acc: p.acc, heading: p.heading };
+                loadKmForPosition(p.lat, p.lon, p.acc, p.heading);
+            }, delay);
+        }
+
+        function applyGeoFix(fix) {
+            const acc = fix.accuracy;
+            const meta = buildGeoMetaText(acc);
+            const hadPos = !!(state.geoPos && Number.isFinite(state.geoPos.lat) && Number.isFinite(state.geoPos.lon));
+            state.geoPos = {
+                lat: fix.lat,
+                lon: fix.lon,
+                accuracy: acc,
+                heading: fix.heading != null ? fix.heading : null,
+                at: fix.at || Date.now()
+            };
+            persistGeoFix(fix);
             setGeoState(
                 'ok',
                 fmt(getContent('map.geoMessages.coordsStatus', ''), { lat: fix.lat.toFixed(6), lon: fix.lon.toFixed(6) }),
-                fmt(getContent('map.geoMessages.metaUpdatedAt', ''), { note: accuracyNote, time })
+                meta.text
             );
-            if (!targetMet) {
+            if (!meta.info.targetMet) {
                 geoMeta.classList.add('text-amber-600', 'dark:text-amber-400', 'font-semibold');
             }
-            followGeoOnMap(fix.lat, fix.lon);
-            renderMap();
-            finishGeo();
-            loadKmForPosition(fix.lat, fix.lon, acc);
+            animateGeoTo(fix.lat, fix.lon, !hadPos);
+            if (!state.mapCenterReady) markMapCenterReady();
+            if (state.mapMeta) initMapEngineIfNeeded();
+            scheduleGeoMapRender();
+            scheduleKmForPosition(fix.lat, fix.lon, acc, fix.heading, false);
         }
 
         function handleWatchPosition(session, pos) {
             if (session !== geoSession) return;
-            const lat = pos.coords.latitude;
-            const lon = pos.coords.longitude;
+            if (!pos || !pos.coords) return;
+            const lat = Number(pos.coords.latitude);
+            const lon = Number(pos.coords.longitude);
             if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
             geoLastError = null;
+            geoRetryDelay = GEO_RETRY_MIN_MS;
+            clearGeoRetry();
             let acc = Number(pos.coords.accuracy);
             // Нулевая/битая accuracy — не доверяем такому фиксу
             if (!Number.isFinite(acc) || acc <= 0) acc = 999999;
-            const fix = { lat, lon, accuracy: acc, at: Date.now() };
+            const heading = resolveFixHeading(pos, state.geoPos, lat, lon);
+            const fix = { lat, lon, accuracy: acc, heading, at: Date.now() };
+            applyGeoFix(fix);
+        }
 
-            if (!geoBestFix || acc < geoBestFix.accuracy) {
-                geoBestFix = fix;
-                state.geoPos = { lat, lon, accuracy: acc, at: fix.at };
-                followGeoOnMap(lat, lon);
-                renderMap();
-                if (acc <= GEO_TARGET_ACCURACY_M) {
-                    finalizeGeoFix(fix, session);
-                    return;
+        function scheduleGeoWatchRestart(session) {
+            if (session !== geoSession) return;
+            if (geoRetryTimer != null) return;
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+            const delay = geoRetryDelay;
+            geoRetryDelay = Math.min(GEO_RETRY_MAX_MS, Math.round(geoRetryDelay * 1.7));
+            geoRetryTimer = setTimeout(() => {
+                geoRetryTimer = null;
+                if (session !== geoSession) return;
+                if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+                if (geoWatchId != null && 'geolocation' in navigator) {
+                    try { navigator.geolocation.clearWatch(geoWatchId); } catch (err) { /* ignore */ }
+                    geoWatchId = null;
                 }
-                setGeoState(
-                    'loading',
-                    fmt(getContent('map.geoMessages.coordsStatus', ''), { lat: lat.toFixed(6), lon: lon.toFixed(6) }),
-                    fmt(getContent('map.geoMessages.refiningMeta', ''), { acc: formatAccuracy(acc), target: GEO_TARGET_ACCURACY_M })
-                );
-                setKmState('loading', getContent('map.geoMessages.kmRefiningStatus', ''), getContent('map.geoMessages.kmRefiningMeta', ''));
-            }
+                startGeoWatch(session);
+            }, delay);
         }
 
         function handleWatchError(session, err) {
@@ -1912,97 +2164,87 @@
                 stopGeoWatch();
                 geoSession++;
                 if (geoPreserveOnFail && state.geoPos) {
-                    finishGeo();
-                } else {
-                    resetGeoOnError(geoErrorReason(err));
-                    finishGeo();
+                    return;
                 }
+                resetGeoOnError(geoErrorReason(err));
                 return;
             }
-            if (geoBestFix) return; // уже есть фикс — дождёмся таймера/лучшего результата
-            if (geoPreserveOnFail && state.geoPos) return; // фоновое обновление не трогает прежние координаты
-            setGeoState('loading', getContent('map.geo.statusLoading', ''), fmt(getContent('map.geoMessages.watchRetryMeta', ''), { reason: geoErrorReason(err) }));
+            if (!state.geoPos) {
+                setGeoState('loading', getContent('map.geo.statusLoading', ''), fmt(getContent('map.geoMessages.watchRetryMeta', ''), { reason: geoErrorReason(err) }));
+            }
+            scheduleGeoWatchRestart(session);
         }
 
-        function updateGeo(opts) {
-            if (geoBusy) return;
-            state.geoRequested = true;
-            lastGeoAttempt = Date.now();
-
+        function startGeoWatch(session) {
+            if (session !== geoSession) return;
+            if (geoWatchId != null) return;
             if (!('geolocation' in navigator)) {
                 resetGeoOnError(getContent('map.geoMessages.errors.notSupported', ''));
                 return;
             }
-
-            // keepView: фоновое обновление при возврате в приложение не сбрасывает
-            // пользовательский сдвиг/масштаб карты, если координаты уже были
-            const keepView = !!(opts && opts.keepView) && !!state.geoPos;
-            geoPreserveOnFail = keepView;
-            geoBusy = true;
-            geoRefresh.disabled = true;
-            geoRefresh.classList.add('opacity-60', 'cursor-wait');
-            geoRefreshIcon.classList.add('fa-spin');
-            cancelKmLookup();
-            stopGeoWatch();
-            const session = ++geoSession;
-            geoBestFix = null;
-            geoLastError = null;
-            if (!keepView) {
-                state.geoPos = null;
-                state.mapFollow = true;
-                state.mapAutoZoomed = false;
-                state.mapCenter = { lat: 61.25, lon: 73.43 };
-                state.mapZoom = mapDefaultZoom();
-                state.mapTileFailed.clear();
-                setGeoState('loading', getContent('map.geo.statusLoading', ''), getContent('map.geoMessages.updateStartMeta', ''));
-                setKmState('loading', getContent('map.geoMessages.kmWaitingStatus', ''), getContent('map.geoMessages.kmWaitingMeta', ''));
-                renderMap();
-                if (isNativeMapActive()) {
-                    nativeMapSetView({ lat: state.mapCenter.lat, lon: state.mapCenter.lon, zoom: state.mapZoom, animate: false });
-                }
-            }
-
-            // Ждём лучший фикс по accuracy: до достижения ±50 м или до истечения таймера
-            geoRefineTimer = setTimeout(() => {
-                if (session !== geoSession) return;
-                if (geoBestFix) {
-                    finalizeGeoFix(geoBestFix, session);
-                } else if (geoPreserveOnFail && state.geoPos) {
-                    // Фоновое обновление не удалось — оставляем прежние координаты
-                    stopGeoWatch();
-                    geoSession++;
-                    finishGeo();
-                } else {
-                    stopGeoWatch();
-                    geoSession++;
-                    resetGeoOnError(geoErrorReason(geoLastError));
-                    finishGeo();
-                }
-            }, GEO_REFINE_MAX_MS);
-
             try {
                 geoWatchId = navigator.geolocation.watchPosition(
                     (pos) => handleWatchPosition(session, pos),
                     (err) => handleWatchError(session, err),
-                    { enableHighAccuracy: true, maximumAge: 0, timeout: GEO_REFINE_MAX_MS }
+                    { enableHighAccuracy: true, maximumAge: 1000, timeout: GEO_WATCH_TIMEOUT_MS }
                 );
             } catch (err) {
-                stopGeoWatch();
-                geoSession++;
-                if (geoPreserveOnFail && state.geoPos) {
-                    finishGeo();
-                } else {
+                geoWatchId = null;
+                if (!(geoPreserveOnFail && state.geoPos)) {
                     resetGeoOnError(getContent('map.geoMessages.errors.watchStart', ''));
-                    finishGeo();
                 }
+                scheduleGeoWatchRestart(session);
             }
         }
 
-        function finishGeo() {
-            geoBusy = false;
-            geoRefresh.disabled = false;
-            geoRefresh.classList.remove('opacity-60', 'cursor-wait');
-            geoRefreshIcon.classList.remove('fa-spin');
+        function updateGeo(opts) {
+            state.geoRequested = true;
+            if (!('geolocation' in navigator)) {
+                resetGeoOnError(getContent('map.geoMessages.errors.notSupported', ''));
+                return;
+            }
+            if (geoWatchId != null) return;
+            clearGeoRetry();
+            // keepView: фоновое обновление/возврат на карту — не сбрасываем
+            // текущий вид карты и координаты
+            const keepView = !!(opts && opts.keepView) && !!state.geoPos;
+            geoPreserveOnFail = keepView;
+            const session = ++geoSession;
+            geoLastError = null;
+            geoRetryDelay = GEO_RETRY_MIN_MS;
+            if (!keepView) {
+                cancelKmLookup();
+                state.mapFollow = true;
+                state.mapAutoZoomed = false;
+                state.mapTileFailed.clear();
+                // Не сбрасываем центр на Сургут: до первого фикса карта ждёт
+                // реальные координаты (см. renderMap / mapCenterReady).
+                if (!state.mapCenterReady && (state.geoPos || state.lastKnownGeo)) markMapCenterReady();
+                setGeoState('loading', getContent('map.geo.statusLoading', ''), getContent('map.geoMessages.updateStartMeta', ''));
+                setKmState('loading', getContent('map.geoMessages.kmWaitingStatus', ''), getContent('map.geoMessages.kmWaitingMeta', ''));
+                renderMap();
+                if (isNativeMapActive() && state.mapCenterReady) {
+                    nativeMapSetView({ lat: state.mapCenter.lat, lon: state.mapCenter.lon, zoom: mapDefaultZoom(), animate: false });
+                }
+            }
+            startGeoWatch(session);
+        }
+
+        // Останавливаем GPS при уходе с карты/сворачивании приложения (батарея).
+        function pauseGeoWatch() {
+            if (geoWatchId == null && geoRetryTimer == null && geoAnimRaf == null) return;
+            stopGeoWatch();
+            geoSession++;
+            geoPreserveOnFail = false;
+            snapGeoViewToTarget();
+        }
+
+        function resumeGeoWatch() {
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+            if (state.currentPage !== 'map') return;
+            if (!('geolocation' in navigator)) return;
+            if (geoWatchId != null || geoRetryTimer != null) return;
+            updateGeo({ keepView: !!state.geoPos });
         }
 
         // ------------------------------------------------------------------
@@ -2140,9 +2382,10 @@
         }
 
         // Центрирование карты на геопозиции, пока пользователь сам не сдвинул карту
-        function followGeoOnMap(lat, lon) {
+        function followGeoOnMap(lat, lon, opts) {
             if (!state.mapMeta || !state.mapFollow || !isInsideCoverage(lat, lon)) return;
             state.mapCenter = { lat, lon };
+            state.mapCenterReady = true;
             let zoomChanged = false;
             if (!state.mapAutoZoomed) {
                 state.mapZoom = mapDefaultZoom();
@@ -2150,7 +2393,7 @@
                 zoomChanged = true;
             }
             if (isNativeMapActive()) {
-                nativeMapSetView({ lat, lon, zoom: zoomChanged ? state.mapZoom : null, animate: false });
+                nativeMapSetView({ lat, lon, zoom: zoomChanged ? state.mapZoom : null, animate: !!(opts && opts.animateNative) });
             }
         }
 
@@ -2176,6 +2419,12 @@
 
         function isNativeMapActive() {
             return nativeMapStatus === 'active' && !!nativeMapPlugin;
+        }
+
+        // Единый переключатель карты: Android/iOS (Capacitor) — нативная карта,
+        // web/PWA — MapLibre. Если нативная карта недоступна/упала — запасной web-движок.
+        function shouldUseNativeMap() {
+            return !mapLibre && nativeMapStatus !== 'failed' && !!getNativeMapPlugin();
         }
 
         function safeNativeCall(method, payload) {
@@ -2321,13 +2570,16 @@
             nativeMapBoundsRaf = null;
             if (mapViewport) mapViewport.classList.remove('native-map-mode');
             safeNativeCall('unmount', {}).catch(() => {});
+            initMapEngineIfNeeded();
             renderMap();
         }
 
         async function initNativeMap() {
             if (nativeMapStatus !== 'idle') return;
+            if (mapLibre) return;
             const plugin = getNativeMapPlugin();
             if (!plugin || !state.mapMeta || !state.mapMeta.coverage) return;
+            if (!state.mapCenterReady) return;
             bindNativeMapEvents(plugin);
             nativeMapStatus = 'mounting';
             const payload = Object.assign({
@@ -2350,11 +2602,20 @@
                 renderMap();
             } catch (err) {
                 console.warn('Нативная карта недоступна, используется web-карта:', err);
-                nativeMapStatus = 'failed';
-                if (mapViewport) mapViewport.classList.remove('native-map-mode');
-                safeNativeCall('unmount', {}).catch(() => {});
-                renderMap();
+                disableNativeMap();
             }
+        }
+
+        async function initMapEngineIfNeeded() {
+            if (!state.mapMeta || !state.mapMeta.coverage) return;
+            if (!state.mapCenterReady) return;
+            if (state.currentPage !== 'map') return;
+            if (shouldUseNativeMap()) {
+                await initNativeMap();
+                return;
+            }
+            if (nativeMapStatus === 'mounting' || nativeMapStatus === 'active') return;
+            await initMapLibreIfNeeded();
         }
 
         function locateMapOnPosition() {
@@ -2365,6 +2626,8 @@
             }
             state.mapFollow = true;
             state.mapAutoZoomed = true;
+            stopGeoAnimation();
+            state.geoView = { lat: pos.lat, lon: pos.lon };
             state.mapCenter = { lat: pos.lat, lon: pos.lon };
             const needZoom = state.mapZoom < 14;
             if (needZoom) state.mapZoom = 14;
@@ -3510,7 +3773,7 @@
             state.mapCenter = { lat: center.lat, lon: center.lng };
             state.mapZoom = z;
 
-            const pos = state.geoPos;
+            const pos = displayGeoPos();
             let posInsideCoverage = false;
             let screen = null;
             if (pos && Number.isFinite(pos.lat) && Number.isFinite(pos.lon)) {
@@ -3704,7 +3967,9 @@
 
         async function initMapLibreIfNeeded() {
             if (mapLibre || mapLibreInitStarted || mapLibreFailed) return;
+            if (shouldUseNativeMap()) return;
             if (!state.mapMeta || !state.mapMeta.coverage) return;
+            if (!state.mapCenterReady) return;
             if (state.currentPage !== 'map') return;
             if (!window.maplibregl || !mapLibreEl) {
                 mapLibreFailed = true;
@@ -3758,6 +4023,30 @@
 
         function renderMap() {
             if (!mapViewport || !mapMarker) return;
+            if (!state.mapCenterReady) {
+                if (mapLibre) {
+                    updateMapLibreUi();
+                    return;
+                }
+                if (isNativeMapActive()) {
+                    nativeMapOverlayOverride = '';
+                    syncNativeMapUi(true);
+                    scheduleNativeMapBounds();
+                    return;
+                }
+                if (mapOverview) mapOverview.classList.add('hidden');
+                if (mapTilesEl) mapTilesEl.innerHTML = '';
+                state.mapTileEls.clear();
+                mapMarker.classList.add('hidden');
+                setMapOverlay(state.geoKind === 'error'
+                    ? getContent('map.overlay.noCoordsError', '')
+                    : getContent('map.overlay.waitingCoords', ''));
+                if (mapScaleText) mapScaleText.textContent = '—';
+                if (mapScaleLine) mapScaleLine.style.width = '0px';
+                if (mapZoomLabel) mapZoomLabel.textContent = '—';
+                updateMapZoomBtns(false);
+                return;
+            }
             if (mapLibre) {
                 renderMapLibre();
                 return;
@@ -3800,7 +4089,7 @@
             renderMapTiles(z, centerX, centerY, w, h);
             scheduleMapPreload(z, center, w, h);
 
-            const pos = state.geoPos;
+            const pos = displayGeoPos();
             let posInsideCoverage = false;
             let screen = null;
             if (pos && Number.isFinite(pos.lat) && Number.isFinite(pos.lon)) {
@@ -4065,11 +4354,17 @@
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
                 const meta = await response.json();
                 state.mapMeta = meta;
-                if (meta && meta.center) {
-                    const lat = Number(meta.center.lat), lon = Number(meta.center.lon);
-                    if (Number.isFinite(lat) && Number.isFinite(lon)) {
-                        state.mapCenter = { lat, lon };
-                    }
+                const anchor = state.geoPos || state.lastKnownGeo;
+                const anchorValid = !!(anchor && Number.isFinite(anchor.lat) && Number.isFinite(anchor.lon));
+                if (anchorValid) {
+                    // Есть реальная (текущая или последняя известная) позиция —
+                    // стартуем с неё, без промежуточного центра Сургута.
+                    state.mapCenter = { lat: anchor.lat, lon: anchor.lon };
+                    state.mapCenterReady = true;
+                } else {
+                    // Координат ещё нет — не показываем Сургут как стартовый центр,
+                    // ждём первый реальный фикс.
+                    state.mapCenterReady = false;
                 }
                 state.mapZoom = mapDefaultZoom();
                 bindMapGestures();
@@ -4078,13 +4373,14 @@
                         if (m && !mapLibre && !isNativeMapActive() && state.currentPage === 'map') renderMap();
                     }).catch(() => {});
                 }
-                if (state.geoPos && state.mapFollow) {
-                    followGeoOnMap(state.geoPos.lat, state.geoPos.lon);
+                const followPos = state.geoView || state.geoPos;
+                if (followPos && state.mapFollow) {
+                    followGeoOnMap(followPos.lat, followPos.lon);
                 }
                 // Сразу показываем офлайн-карту (DOM-тайлы), не дожидаясь
                 // проверки/инициализации MapLibre — карта не «висит» пустой.
                 renderMap();
-                await initMapLibreIfNeeded();
+                await initMapEngineIfNeeded();
             } catch (err) {
                 console.warn('Не удалось загрузить метаданные карты:', err);
                 state.mapMeta = null;
@@ -4160,6 +4456,8 @@
         let kmSeq = 0;
         let kmAbort = null;
         let roadDbPromise = null;
+        let overpassAttemptAt = 0;
+        let overpassAttemptPos = null;
 
         function formatDistance(m) {
             if (!Number.isFinite(m)) return '—';
@@ -4205,13 +4503,71 @@
             return s;
         }
 
+        // Общие/брендовые названия ("Югра" и т.п.) не являются именем конкретной дороги
+        function cleanRoadName(value) {
+            const s = String(value || '').trim();
+            if (!s) return '';
+            const bare = s.replace(/[«»"']/g, '').replace(/\s+/g, ' ').trim();
+            const norm = bare.toLowerCase().replace(/ё/g, 'е');
+            if (!norm) return '';
+            if (/^(югра|россия|рф|дорога|автодорога|автомобильная дорога|трасса)$/.test(norm)) return '';
+            return s;
+        }
+
+        function normalizeRoadNameText(value) {
+            return cleanRoadName(value).toLowerCase().replace(/ё/g, 'е')
+                .replace(/[«»"']/g, '').replace(/[\s\-–—]+/g, ' ').trim();
+        }
+
+        function cleanPlaceName(part) {
+            let s = String(part || '').trim();
+            if (!s) return '';
+            s = s.replace(/^(?:автомобильная\s+дорога|автодорога|дорога|трасса)\s+/i, '');
+            s = s.replace(/^(?:г\.|пгт\.|п\.|с\.|д\.|пос\.)\s*/i, '');
+            return s.replace(/\s+/g, ' ').trim();
+        }
+
+        function routeNameParts(route) {
+            const raw = String(route && route.name || '').trim();
+            if (raw) {
+                const parts = raw.split(/\s*[—–]\s*|\s+-\s+/).map(cleanPlaceName).filter(Boolean);
+                return parts.length >= 2 ? parts : [];
+            }
+            const origin = cleanPlaceName(route && route.origin);
+            const destination = cleanPlaceName(route && route.destination);
+            if (origin && destination && origin !== destination) return [origin, destination];
+            return [];
+        }
+
+        // Название дороги по реальному маршруту и направлению движения (стрелки)
+        function routeDirectionalName(route, forward) {
+            if (!route) return '';
+            const parts = routeNameParts(route);
+            if (parts.length >= 2) {
+                if (forward === true) return parts.join(' → ');
+                if (forward === false) return parts.slice().reverse().join(' → ');
+                return parts.join(' — ');
+            }
+            return cleanRoadName(route.name) || cleanPlaceName(route.origin) || '';
+        }
+
+        function routeMatchesRoad(route, road) {
+            if (!route || !road) return false;
+            const rr = normalizeRoadRef(route.ref);
+            const nr = normalizeRoadRef(road.ref);
+            if (rr && nr && rr === nr) return true;
+            const rn = normalizeRoadNameText(route.name);
+            const nn = normalizeRoadNameText(road.name);
+            return !!(rn && nn && rn === nn);
+        }
+
         // Локальные названия для дорог региона (OSM часто хранит только ref без name)
         function roadNameAlias(ref, name) {
-            const n = String(name || '').trim();
+            const n = cleanRoadName(name);
             if (n) return n;
             const key = normalizeRoadRef(ref);
             const aliases = getContent('map.km.roadAliases', {}) || {};
-            return aliases[key] || '';
+            return cleanRoadName(aliases[key] || '');
         }
 
         function parseMilestoneTags(tags) {
@@ -4252,6 +4608,7 @@
                     roadName = name;
                 }
             }
+            roadName = cleanRoadName(roadName);
             if (roadName && ref && normalizeRoadRef(roadName) === normalizeRoadRef(ref)) roadName = '';
             if (!roadName && ref) roadName = roadNameAlias(ref, '');
             return { km, ref, roadName };
@@ -4270,7 +4627,7 @@
             if (!road) return '';
             const rf = getContent('map.km.roadFormat', {}) || {};
             const ref = String(road.ref || '').trim();
-            const name = String(road.name || '').trim();
+            const name = cleanRoadName(road.name);
             const norm = s => s.toLowerCase().replace(/ё/g, 'е').replace(/[\s\-–—«»"]+/g, ' ').trim();
             if (ref && name && norm(ref) !== norm(name)) return fmt(rf.refWithName || '{ref} ({name})', { ref, name });
             if (ref) return fmt(rf.ref || '{ref}', { ref });
@@ -4643,7 +5000,7 @@
         function applyRoadToResult(result, road) {
             if (!result || !road) return result;
             result.roadRef = result.roadRef || road.ref;
-            result.roadName = result.roadName || road.name;
+            if (!cleanRoadName(result.roadName)) result.roadName = cleanRoadName(road.name);
             result.roadHighway = result.roadHighway || road.highway;
             result.roadDist = road.dist;
             return result;
@@ -4826,20 +5183,49 @@
             return best;
         }
 
+        function findUniqueRouteByRoad(db, road) {
+            if (!db || !Array.isArray(db.routes) || !road) return null;
+            const ref = normalizeRoadRef(road.ref);
+            const name = normalizeRoadNameText(road.name);
+            const matches = [];
+            for (const route of db.routes) {
+                let hit = false;
+                if (ref && normalizeRoadRef(route.ref) === ref) hit = true;
+                else if (name && normalizeRoadNameText(route.name) === name) hit = true;
+                if (hit) matches.push(route);
+            }
+            return matches.length === 1 ? matches[0] : null;
+        }
+
         // Проекция точки на км-трассу (parts из road_offline.json routes).
-        // Возвращает км по трассе (от её начала, км 0) и расстояние до оси.
-        function lookupChainageKm(db, lat, lon, acc) {
+        // Учитывает направление движения (heading) и реальный маршрут:
+        // возвращает км по трассе (от её начала, км 0), направление и расстояние до оси.
+        function lookupChainageKm(db, lat, lon, acc, nearRoad, heading) {
             if (!db || !Array.isArray(db.routes) || !db.routes.length) return null;
             const accuracy = Number.isFinite(acc) ? acc : 20;
-            const tol = Math.max(120, Math.min(350, accuracy * 1.5 + 30));
+            const baseTol = Math.max(120, Math.min(350, accuracy * 1.5 + 30));
+            const headingNum = (heading == null || heading === '') ? NaN : Number(heading);
+            const hasHeading = Number.isFinite(headingNum);
+            const headingNorm = hasHeading ? ((headingNum % 360) + 360) % 360 : null;
+            const angleDiff = (a, b) => {
+                const d = Math.abs(a - b) % 360;
+                return d > 180 ? 360 - d : d;
+            };
             const cosLat = Math.max(0.1, Math.cos((lat * Math.PI) / 180));
-            const marginLat = tol / 110540 + 0.001;
-            const marginLon = tol / (111320 * cosLat) + 0.001;
+            const marginTol = Math.max(baseTol, 1600);
+            const marginLat = marginTol / 110540 + 0.001;
+            const marginLon = marginTol / (111320 * cosLat) + 0.001;
             const kx = 111320 * cosLat;
             const ky = 110540;
             let best = null;
             for (const route of db.routes) {
                 const penalty = route.confidence === 'geometry_heuristic' ? 80 : 0;
+                const roadMatched = !!(nearRoad && routeMatchesRoad(route, nearRoad));
+                // Если ближайшая дорога совпала с трассой по ref/названию, допускаем
+                // большее отклонение (неточная геометрия OSM/широкая проезжая часть).
+                const tol = roadMatched
+                    ? Math.max(baseTol, Math.min(1500, Math.max(600, accuracy * 4 + 250)))
+                    : baseTol;
                 for (const part of route.parts) {
                     if (lat < part.minLat - marginLat || lat > part.maxLat + marginLat ||
                         lon < part.minLon - marginLon || lon > part.maxLon + marginLon) continue;
@@ -4855,13 +5241,26 @@
                             t = Math.max(0, Math.min(1, t));
                             const dist = Math.hypot(px + t * dx, py + t * dy);
                             if (dist <= tol) {
+                                let forward = null;
+                                let segBearing = null;
+                                let headingPenalty = 0;
+                                if (len2 > 1e-9) {
+                                    segBearing = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
+                                    if (hasHeading) {
+                                        const diffF = angleDiff(headingNorm, segBearing);
+                                        const diffR = angleDiff(headingNorm, (segBearing + 180) % 360);
+                                        forward = diffF <= diffR;
+                                        const dirDiff = Math.min(diffF, diffR);
+                                        headingPenalty = (dirDiff / 180) * 90;
+                                    }
+                                }
                                 const segIndex = (i / 2) - 1;
                                 const cum = part.cumM[segIndex] + t * (part.cumM[segIndex + 1] - part.cumM[segIndex]);
                                 const frac = part.totalM > 0 ? cum / part.totalM : 0;
                                 const km = part.kmStart + (part.kmEnd - part.kmStart) * frac;
-                                const score = dist + penalty;
+                                const score = dist + penalty + headingPenalty;
                                 if (!best || score < best.score) {
-                                    best = { score, dist, km, route };
+                                    best = { score, dist, km, route, forward, segBearing, roadMatched };
                                 }
                             }
                         }
@@ -4871,14 +5270,18 @@
                 }
             }
             if (!best) return null;
+            const routeName = routeDirectionalName(best.route, best.forward) ||
+                roadNameAlias(best.route.ref, best.route.name);
             return {
                 type: 'chainage',
                 km: best.km,
                 ref: best.route.ref,
                 roadRef: best.route.ref,
-                roadName: best.route.name,
+                roadName: routeName,
                 origin: best.route.origin,
                 destination: best.route.destination,
+                directionForward: best.forward,
+                routeHeading: best.segBearing,
                 confidence: best.route.confidence,
                 routeSource: best.route.source,
                 routeLengthKm: best.route.lengthKm,
@@ -4888,8 +5291,9 @@
         }
 
         // Поиск км/а/д по локальной базе (без сети). null — совпадений нет.
-        function lookupLocalKm(db, lat, lon, acc) {
+        function lookupLocalKm(db, lat, lon, acc, heading) {
             if (!db) return null;
+            const nearRoad = findNearestLocalRoad(db, lat, lon);
             const milestones = [];
             for (const m of db.milestones) {
                 const dist = haversineMeters(lat, lon, m.lat, m.lon);
@@ -4900,54 +5304,46 @@
                     dist,
                     km: m.km,
                     ref: m.ref,
-                    roadName: m.roadName || '',
+                    roadName: cleanRoadName(m.roadName),
                     derived: !!m.derived
                 });
             }
             const resolved = resolveKmResultFromMilestones(lat, lon, acc, milestones);
             // 1. Реальный км-столб OSM рядом — самый точный источник.
             if (resolved && resolved.type === 'milestone' && !resolved.derived) {
-                if (resultNeedsRoad(resolved)) {
-                    const road = findNearestLocalRoad(db, lat, lon);
-                    if (road) applyRoadToResult(resolved, road);
-                }
+                if (resultNeedsRoad(resolved) && nearRoad) applyRoadToResult(resolved, nearRoad);
                 resolved.source = 'local';
                 return resolved;
             }
             // 2. Расчёт по км-трассе (routes): работает на всех дорогах базы,
             //    даже если реальных км-столбов рядом нет.
-            const chain = lookupChainageKm(db, lat, lon, acc);
+            const chain = lookupChainageKm(db, lat, lon, acc, nearRoad, heading);
             if (chain) {
-                if (resultNeedsRoad(chain)) {
-                    const road = findNearestLocalRoad(db, lat, lon);
-                    if (road) applyRoadToResult(chain, road);
-                }
+                if (resultNeedsRoad(chain) && nearRoad) applyRoadToResult(chain, nearRoad);
                 return chain;
             }
             // 3. Старая логика по км-якорям/интерполяции (совместимость).
             if (resolved) {
-                if (resultNeedsRoad(resolved)) {
-                    const road = findNearestLocalRoad(db, lat, lon);
-                    if (road) applyRoadToResult(resolved, road);
-                }
+                if (resultNeedsRoad(resolved) && nearRoad) applyRoadToResult(resolved, nearRoad);
                 resolved.source = 'local';
                 return resolved;
             }
-            const road = findNearestLocalRoad(db, lat, lon);
-            if (road) {
+            if (nearRoad) {
+                const route = findUniqueRouteByRoad(db, nearRoad);
+                const name = route ? routeDirectionalName(route, null) : cleanRoadName(nearRoad.name);
                 return {
                     type: 'road',
-                    ref: road.ref,
-                    name: road.name,
-                    highway: road.highway,
-                    dist: road.dist,
+                    ref: nearRoad.ref,
+                    name,
+                    highway: nearRoad.highway,
+                    dist: nearRoad.dist,
                     source: 'local'
                 };
             }
             return null;
         }
 
-        async function loadKmForPosition(lat, lon, acc) {
+        async function loadKmForPosition(lat, lon, acc, heading) {
             const seq = ++kmSeq;
             if (kmAbort) {
                 try { kmAbort.abort(); } catch (err) { /* ignore */ }
@@ -4962,10 +5358,10 @@
                 // 1. Офлайн-first: локальная база
                 const db = await loadRoadDb();
                 if (seq !== kmSeq) return;
-                const localResult = lookupLocalKm(db, lat, lon, acc);
+                const localResult = lookupLocalKm(db, lat, lon, acc, heading);
                 if (seq !== kmSeq) return;
 
-                // Км-столб или интерполяция — достаточно, Overpass не нужен
+                // Км-столб, интерполяция или км-трасса — достаточно, Overpass не нужен
                 if (localResult && localResult.type !== 'road') {
                     writeKmCache(lat, lon, localResult);
                     const view = buildKmPresentation(localResult, acc);
@@ -4986,6 +5382,19 @@
                     }
                     throw new Error('Нет сети');
                 }
+
+                // Не долбим Overpass на каждом тике GPS на том же месте (экономия трафика/батареи)
+                const lastAttempt = overpassAttemptPos;
+                const tooSoon = !!(lastAttempt && Date.now() - overpassAttemptAt < 15000 &&
+                    haversineMeters(lat, lon, lastAttempt.lat, lastAttempt.lon) < 250);
+                if (tooSoon && localRoadFallback) {
+                    writeKmCache(lat, lon, localRoadFallback);
+                    const view = buildKmPresentation(localRoadFallback, acc);
+                    setKmState(view.uiKind, view.status, view.meta);
+                    return;
+                }
+                overpassAttemptAt = Date.now();
+                overpassAttemptPos = { lat, lon };
 
                 // 2. В локальной базе км не определён — Overpass API при наличии сети
                 setKmState('loading', getContent('map.km.templates.loadingStatus', ''), getContent('map.km.templates.loadingOverpassMeta', ''));
@@ -5038,7 +5447,7 @@
                 const lowAcc = acc > GEO_ACCURACY_WARN_M
                     ? fmt(kmTemplates.lowAccuracyPrefix || '', { acc: accText })
                     : '';
-                const cachedHasKm = cached && (cached.type === 'milestone' || cached.type === 'interp');
+                const cachedHasKm = cached && (cached.type === 'milestone' || cached.type === 'interp' || cached.type === 'chainage');
                 if (cachedHasKm) {
                     const view = buildKmPresentation(cached, acc);
                     const suffix = offline ? (kmTemplates.cachedOffline || '') : (kmTemplates.cachedNoOverpass || '');
@@ -5080,6 +5489,7 @@
         const APP_RELEASE_LAST_CHECK_KEY = 'gai_app_release_last_check_at';
         const APP_UPDATE_DISMISSED_KEY = 'gai_app_update_dismissed_version';
         let swRegistration = null;
+        let swControllerChangeMuteUntil = 0;
         let lastSwUpdateCheckAt = 0;
         let appUpdateDismissed = false;
         let appInfoPromise = null;
@@ -5868,6 +6278,11 @@
                 statusEl.textContent = '';
                 statusEl.classList.add('hidden');
             }
+            const clearStatusEl = document.getElementById('aboutClearDataStatus');
+            if (clearStatusEl) {
+                clearStatusEl.textContent = '';
+                clearStatusEl.classList.add('hidden');
+            }
             if (state.appInfo) updateAboutInfoView(state.appInfo);
             aboutModal.classList.remove('hidden');
             aboutModal.classList.add('flex');
@@ -5917,6 +6332,103 @@
             }
         }
 
+        const APP_CACHE_PREFIXES = ['gai-coap-', 'gai-map-tiles-', 'gai-map-styled-', 'gai-map-region-'];
+        let aboutClearDataBusy = false;
+
+        function isAppCacheName(name) {
+            const key = String(name || '');
+            return APP_CACHE_PREFIXES.some(prefix => key.startsWith(prefix));
+        }
+
+        async function clearNativeMapTileCache() {
+            const plugin = getNativeMapPlugin();
+            if (!plugin || typeof plugin.clearTileCache !== 'function') return false;
+            await plugin.clearTileCache();
+            return true;
+        }
+
+        async function rebuildWebOfflineCache() {
+            if (isNativeCapacitorApp) return true;
+            if (!('serviceWorker' in navigator) || typeof navigator.serviceWorker.getRegistrations !== 'function') return true;
+            try {
+                const regs = await navigator.serviceWorker.getRegistrations();
+                await Promise.all(regs.map(reg => reg.unregister().catch(() => false)));
+                swRegistration = null;
+                // Не показываем баннер обновления из-за пересоздания SW после ручной очистки кэша.
+                swControllerChangeMuteUntil = Date.now() + 60000;
+                // Без сети не регистрируем заново: SW установится и наполнит кэш при следующем запуске с интернетом.
+                if (navigator.onLine === false) return true;
+                const reg = await navigator.serviceWorker.register('./sw.js');
+                swRegistration = reg;
+                return true;
+            } catch (err) {
+                console.warn('Не удалось пересобрать кэш service worker:', err);
+                return false;
+            }
+        }
+
+        async function clearLocalAppData() {
+            let ok = true;
+            try {
+                const keysToRemove = [];
+                for (let i = 0; i < localStorage.length; i++) {
+                    const key = localStorage.key(i);
+                    if (!key) continue;
+                    if (key === GEO_LAST_KEY || key.startsWith(KM_CACHE_PREFIX)) keysToRemove.push(key);
+                }
+                keysToRemove.forEach(key => localStorage.removeItem(key));
+                state.lastKnownGeo = null;
+            } catch (err) {
+                ok = false;
+            }
+            try {
+                if (typeof caches !== 'undefined' && typeof caches.keys === 'function') {
+                    const cacheKeys = await caches.keys();
+                    await Promise.all(cacheKeys.filter(isAppCacheName).map(key => caches.delete(key)));
+                }
+            } catch (err) {
+                ok = false;
+            }
+            try {
+                const nativeCleared = await clearNativeMapTileCache();
+                if (isNativeCapacitorApp && !nativeCleared) ok = false;
+            } catch (err) {
+                console.warn('Не удалось очистить кэш тайлов нативной карты:', err);
+                ok = false;
+            }
+            if (!isNativeCapacitorApp) {
+                const rebuilt = await rebuildWebOfflineCache();
+                if (!rebuilt) ok = false;
+            }
+            return ok;
+        }
+
+        async function handleAboutClearData() {
+            if (aboutClearDataBusy) return;
+            const btn = document.getElementById('aboutClearDataBtn');
+            const statusEl = document.getElementById('aboutClearDataStatus');
+            const confirmText = aboutText('clearDataConfirm', '');
+            if (confirmText && typeof window.confirm === 'function' && !window.confirm(typographText(confirmText))) return;
+            aboutClearDataBusy = true;
+            if (btn) btn.disabled = true;
+            if (statusEl) {
+                statusEl.textContent = typographText(aboutText('clearDataBusy', ''));
+                statusEl.classList.remove('hidden');
+            }
+            let allOk = false;
+            try {
+                allOk = await clearLocalAppData();
+            } catch (err) {
+                allOk = false;
+            }
+            if (statusEl) {
+                statusEl.textContent = typographText(aboutText(allOk ? 'clearDataDone' : 'clearDataError', ''));
+                statusEl.classList.remove('hidden');
+            }
+            aboutClearDataBusy = false;
+            if (btn) btn.disabled = false;
+        }
+
         function initAboutModalUi() {
             const aboutModal = document.getElementById('aboutModal');
             if (!aboutModal) return;
@@ -5924,6 +6436,7 @@
             const closeFooterBtn = document.getElementById('aboutCloseBtn');
             const checkBtn = document.getElementById('aboutCheckBtn');
             const githubBtn = document.getElementById('aboutGithubBtn');
+            const clearDataBtn = document.getElementById('aboutClearDataBtn');
             if (closeBtn) closeBtn.addEventListener('click', closeAboutModal);
             if (closeFooterBtn) closeFooterBtn.addEventListener('click', closeAboutModal);
             aboutModal.addEventListener('click', (e) => {
@@ -5934,6 +6447,7 @@
             });
             if (checkBtn) checkBtn.addEventListener('click', handleAboutCheckUpdate);
             if (githubBtn) githubBtn.addEventListener('click', () => { openExternalUrl(APP_RELEASE_PAGE_URL); });
+            if (clearDataBtn) clearDataBtn.addEventListener('click', handleAboutClearData);
         }
 
         // ------------------------------------------------------------------
@@ -6472,8 +6986,6 @@
         document.querySelectorAll('.retry-pdd').forEach(btn => btn.addEventListener('click', loadDatabase));
         document.querySelectorAll('.retry-fz').forEach(btn => btn.addEventListener('click', loadDatabase));
         document.querySelectorAll('.retry-orders').forEach(btn => btn.addEventListener('click', loadDatabase));
-        geoRefresh.addEventListener('click', () => updateGeo());
-
         // ------------------------------------------------------------------
         // История вкладок и кнопка «Назад»
         // ------------------------------------------------------------------
@@ -6493,16 +7005,21 @@
             }
         });
 
-        // Фоновое обновление координат при возврате в приложение
+        // Фоновое обновление/возобновление сопровождения координат при возврате в приложение
         function refreshGeoOnResume(force) {
             if (force !== true && typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-            if (geoBusy) return;
-            if (Date.now() - lastGeoAttempt < 15000) return;
-            updateGeo({ keepView: true });
+            if (state.currentPage !== 'map') return;
+            if (!('geolocation' in navigator)) return;
+            if (geoWatchId != null || geoRetryTimer != null) return;
+            updateGeo({ keepView: !!state.geoPos });
         }
         document.addEventListener('visibilitychange', () => {
-            refreshGeoOnResume(false);
-            if (document.visibilityState === 'visible') runUpdateChecks(false);
+            if (document.visibilityState === 'hidden') {
+                pauseGeoWatch();
+            } else {
+                refreshGeoOnResume(false);
+                runUpdateChecks(false);
+            }
         });
 
         // Нативная кнопка «Назад» (Capacitor): закрыть модалку → на главную вкладку → свернуть
@@ -6535,18 +7052,31 @@
                 refreshGeoOnResume(true);
                 runUpdateChecks(false);
             });
+            try {
+                appPlugin.addListener('pause', () => {
+                    pauseGeoWatch();
+                });
+            } catch (err) { /* ignore */ }
         }
 
         // ------------------------------------------------------------------
         // Старт
         // ------------------------------------------------------------------
         async function boot() {
+            const savedGeo = readLastGeo();
+            if (savedGeo) {
+                state.lastKnownGeo = savedGeo;
+                state.mapCenter = { lat: savedGeo.lat, lon: savedGeo.lon };
+                state.mapCenterReady = true;
+            }
             await initKnowledgeBase();
             try {
                 await loadContent();
             } catch (err) {
                 console.error('Ошибка загрузки content.json:', err);
             }
+            // Офлайн-база дорог нужна для км и названия дороги без сети — греем заранее
+            loadRoadDb().catch(() => {});
             initRouting();
             bindPddFilters();
             bindFzFilters();
@@ -6663,6 +7193,10 @@
             };
             navigator.serviceWorker.addEventListener('controllerchange', () => {
                 if (!swHasController) {
+                    swHasController = true;
+                    return;
+                }
+                if (Date.now() < swControllerChangeMuteUntil) {
                     swHasController = true;
                     return;
                 }

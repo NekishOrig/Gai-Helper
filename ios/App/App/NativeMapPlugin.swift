@@ -21,6 +21,7 @@ public class NativeMapPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setBounds", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setState", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setView", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clearTileCache", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "unmount", returnType: CAPPluginReturnPromise)
     ]
 
@@ -48,6 +49,16 @@ public class NativeMapPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func setView(_ call: CAPPluginCall) {
         DispatchQueue.main.async { [weak self] in
             self?.handleSetView(call)
+        }
+    }
+
+    @objc func clearTileCache(_ call: CAPPluginCall) {
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            NativeMapView.clearDiskTileCache()
+            DispatchQueue.main.async {
+                self?.mapView?.clearTileCache()
+            }
+            call.resolve()
         }
     }
 

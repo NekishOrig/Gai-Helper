@@ -201,6 +201,13 @@ final class NativeMapView: UIView {
     private var zoomAnimPanned = false
     private var zoomAnimZoomed = false
 
+    private var markerAnimLink: CADisplayLink?
+    private var markerAnimStartTime: CFTimeInterval = 0
+    private var markerAnimStartLat = 0.0
+    private var markerAnimStartLon = 0.0
+    private var markerAnimEndLat = 0.0
+    private var markerAnimEndLon = 0.0
+
     // ---- Шрифты ----
     private let boldFont = UIFont.systemFont(ofSize: 10, weight: .bold)
     private let mediumFont = UIFont.systemFont(ofSize: 11, weight: .medium)
@@ -237,6 +244,7 @@ final class NativeMapView: UIView {
         flingLink?.invalidate()
         viewAnimLink?.invalidate()
         zoomAnimLink?.invalidate()
+        markerAnimLink?.invalidate()
     }
 
     @objc private func handleWillResignActive() {
@@ -498,17 +506,71 @@ final class NativeMapView: UIView {
             let mla = Self.number(marker["lat"]) ?? Double.nan
             let mlo = Self.number(marker["lon"]) ?? Double.nan
             if mla.isFinite && mlo.isFinite {
-                markerLat = mla
-                markerLon = mlo
+                setMarkerTarget(mla, mlo)
             } else {
+                cancelMarkerAnimation()
                 markerLat = Double.nan
                 markerLon = Double.nan
             }
         } else {
+            cancelMarkerAnimation()
             markerLat = Double.nan
             markerLon = Double.nan
         }
         setNeedsDisplay()
+    }
+
+    private func cancelMarkerAnimation() {
+        markerAnimLink?.invalidate()
+        markerAnimLink = nil
+    }
+
+    private func setMarkerTarget(_ mla: Double, _ mlo: Double) {
+        if !mla.isFinite || !mlo.isFinite {
+            cancelMarkerAnimation()
+            markerLat = Double.nan
+            markerLon = Double.nan
+            return
+        }
+        if !markerLat.isFinite || !markerLon.isFinite {
+            cancelMarkerAnimation()
+            markerLat = mla
+            markerLon = mlo
+            return
+        }
+        if abs(mla - markerLat) < 1e-9 && abs(mlo - markerLon) < 1e-9 { return }
+        if abs(mla - markerLat) > 2.0 || abs(mlo - markerLon) > 2.0 {
+            cancelMarkerAnimation()
+            markerLat = mla
+            markerLon = mlo
+            return
+        }
+        cancelMarkerAnimation()
+        markerAnimStartLat = markerLat
+        markerAnimStartLon = markerLon
+        markerAnimEndLat = mla
+        markerAnimEndLon = mlo
+        markerAnimStartTime = CACurrentMediaTime()
+        let link = CADisplayLink(target: self, selector: #selector(stepMarkerAnimation(_:)))
+        markerAnimLink = link
+        link.add(to: .main, forMode: .common)
+        stepMarkerAnimation(link)
+    }
+
+    @objc private func stepMarkerAnimation(_ link: CADisplayLink) {
+        let elapsed = CACurrentMediaTime() - markerAnimStartTime
+        let raw = min(1.0, max(0.0, elapsed / 0.35))
+        let t = (1.0 - cos(raw * Double.pi)) / 2.0
+        markerLat = markerAnimStartLat + (markerAnimEndLat - markerAnimStartLat) * t
+        markerLon = markerAnimStartLon + (markerAnimEndLon - markerAnimStartLon) * t
+        setNeedsDisplay()
+        if raw >= 1.0 {
+            link.invalidate()
+            if markerAnimLink === link { markerAnimLink = nil }
+            markerLat = markerAnimEndLat
+            markerLon = markerAnimEndLon
+            setNeedsDisplay()
+        }
     }
 
     func setViewFromJs(_ data: [String: Any]) {
@@ -717,7 +779,7 @@ final class NativeMapView: UIView {
 
     @objc private func stepViewAnimation(_ link: CADisplayLink) {
         let elapsed = CACurrentMediaTime() - viewAnimStartTime
-        let raw = min(1.0, max(0.0, elapsed / 0.26))
+        let raw = min(1.0, max(0.0, elapsed / 0.35))
         let t = (1.0 - cos(raw * Double.pi)) / 2.0
         let z = clampZoom(Float(Double(viewAnimStartZoom) + Double(viewAnimEndZoom - viewAnimStartZoom) * t))
         let la = viewAnimStartLat + (viewAnimEndLat - viewAnimStartLat) * t
@@ -986,6 +1048,25 @@ final class NativeMapView: UIView {
 
     private func remoteTileKey(_ level: Int, _ x: Int, _ y: Int) -> String {
         return "remote:\(level)/\(x)/\(y)"
+    }
+
+    /// Очищает кэш тайлов в памяти (вызывать на главном потоке).
+    func clearTileCache() {
+        tileCache.removeAllObjects()
+        remoteRetryAfter.removeAll()
+        failedTileRetryAfter.removeAll()
+        setNeedsDisplay()
+    }
+
+    /// Удаляет дисковый кэш тайлов карты (текущий и legacy-каталоги).
+    static func clearDiskTileCache() {
+        let fm = FileManager.default
+        let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSTemporaryDirectory())
+        for name in ["GaiMapTilesV4", "GaiMapTilesV3"] {
+            let dir = base.appendingPathComponent(name, isDirectory: true)
+            try? fm.removeItem(at: dir)
+        }
     }
 
     private func remoteTileFile(_ level: Int, _ x: Int, _ y: Int) -> URL {
@@ -1897,6 +1978,7 @@ final class NativeMapView: UIView {
     func destroy() {
         destroyed = true
         cancelAnimations()
+        cancelMarkerAnimation()
         NotificationCenter.default.removeObserver(self)
         tileCache.removeAllObjects()
         overviewImage = nil
