@@ -815,7 +815,7 @@
                     <i class="fa-solid fa-xmark text-xl"></i>
                 </button>
             </div>
-            <div class="p-4 sm:p-6 overflow-y-auto custom-scrollbar space-y-4">
+            <div id="modalScrollBody" class="p-4 sm:p-6 overflow-y-auto custom-scrollbar space-y-4">
                 <div id="modalPddContainer" class="hidden">
                     <h4 id="modalPddTitle" class="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5"></h4>
                     <div id="modalArticlePdd" class="inline-flex items-start gap-2 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/50 text-sky-800 dark:text-sky-300 text-xs px-3 py-1.5 rounded-xl font-medium"></div>
@@ -886,7 +886,7 @@
                     <i class="fa-solid fa-xmark text-xl"></i>
                 </button>
             </div>
-            <div class="p-4 sm:p-6 overflow-y-auto custom-scrollbar space-y-4">
+            <div id="aboutModalScrollBody" class="p-4 sm:p-6 overflow-y-auto custom-scrollbar space-y-4">
                 <div>
                     <p class="text-base font-bold text-slate-900 dark:text-white" data-content="updates.about.appName"></p>
                     <p class="mt-1.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed" data-content="updates.about.description"></p>
@@ -1011,6 +1011,7 @@
         const noResultsOrders = document.getElementById('noResultsOrders');
 
         const modal = document.getElementById('detailModal');
+        const modalScrollBody = document.getElementById('modalScrollBody');
         const modalArticleId = document.getElementById('modalArticleId');
         const modalArticleTitle = document.getElementById('modalArticleTitle');
         const modalArticleMeta = document.getElementById('modalArticleMeta');
@@ -1243,6 +1244,13 @@
         // ------------------------------------------------------------------
         // Навигация между страницами
         // ------------------------------------------------------------------
+        function resetWindowScroll() {
+            const scrollingEl = document.scrollingElement || document.documentElement;
+            if (scrollingEl) scrollingEl.scrollTop = 0;
+            if (document.documentElement) document.documentElement.scrollTop = 0;
+            if (document.body) document.body.scrollTop = 0;
+            window.scrollTo(0, 0);
+        }
         const PAGE_IDS = ['pdd', 'rights', 'fz', 'map', 'policy', 'orders'];
         function pageFromLocation() {
             const raw = String(location.hash || '').replace(/^#\/?/, '');
@@ -1276,7 +1284,7 @@
                 if (navEls[id]) navEls[id].classList.toggle('active', show);
             });
             if (!(opts && opts.noScroll)) {
-                window.scrollTo({ top: 0, behavior: (opts && opts.instant) ? 'auto' : 'smooth' });
+                resetWindowScroll();
             }
             if (page !== 'map') {
                 pauseGeoWatch();
@@ -1305,7 +1313,7 @@
             if (!PAGE_IDS.includes(page)) page = 'pdd';
             const fromHistory = !!(opts && opts.fromHistory);
             if (page === state.currentPage && !fromHistory) {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                resetWindowScroll();
                 return;
             }
             applyPage(page, { instant: fromHistory });
@@ -1805,6 +1813,12 @@
             modalArticleDesc.textContent = keepNumbersTogether(item.desc || '');
             modalTextHeader.innerHTML = opts.textHeader;
             modalArticleMainText.textContent = keepNumbersTogether(opts.mainText || '');
+            modalArticleMainText.scrollTop = 0;
+            modalArticleMainText.scrollLeft = 0;
+            if (modalScrollBody) {
+                modalScrollBody.scrollTop = 0;
+                modalScrollBody.scrollLeft = 0;
+            }
             state.textToCopy = opts.mainText || '';
 
             const fabulas = opts.fabulas || [];
@@ -6471,6 +6485,11 @@
                 clearStatusEl.classList.add('hidden');
             }
             if (state.appInfo) updateAboutInfoView(state.appInfo);
+            const aboutScrollBody = document.getElementById('aboutModalScrollBody');
+            if (aboutScrollBody) {
+                aboutScrollBody.scrollTop = 0;
+                aboutScrollBody.scrollLeft = 0;
+            }
             aboutModal.classList.remove('hidden');
             aboutModal.classList.add('flex');
             if (!state.appInfo) {
@@ -6861,8 +6880,8 @@
                 if (copyInfoEl) copyInfoEl.textContent = typographText(msg);
             }
 
-            if (tabVehicle) tabVehicle.addEventListener('click', () => setPolicyTab('vehicle'));
-            if (tabPerson) tabPerson.addEventListener('click', () => setPolicyTab('person'));
+            if (tabVehicle) tabVehicle.addEventListener('click', () => { setPolicyTab('vehicle'); resetWindowScroll(); });
+            if (tabPerson) tabPerson.addEventListener('click', () => { setPolicyTab('person'); resetWindowScroll(); });
 
             // Нормализация ввода: заглавные буквы, без пробелов (как требует маска НСИС)
             [vehicle.plate, vehicle.vin, vehicle.body, vehicle.chassis,
@@ -7135,6 +7154,7 @@
                     document.querySelectorAll(selector).forEach(b => b.classList.remove('active'));
                     btn.classList.add('active');
                     onSelect(btn.dataset[dataKey]);
+                    resetWindowScroll();
                 });
             });
         }
@@ -7215,6 +7235,9 @@
         // История вкладок и кнопка «Назад»
         // ------------------------------------------------------------------
         function initRouting() {
+            if ('scrollRestoration' in history) {
+                try { history.scrollRestoration = 'manual'; } catch (err) { /* ignore */ }
+            }
             const page = pageFromLocation();
             applyPage(page, { instant: true, noScroll: true, skipGeo: true });
             try { history.replaceState({ page }, '', '#' + page); } catch (err) { /* ignore */ }
