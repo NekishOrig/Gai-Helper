@@ -1,12 +1,12 @@
 {
   "schema": 1,
-  "version": "2026.12.31.9",
-  "updated": "2026-12-31T15:04:10.894Z",
+  "version": "2026.12.31.10",
+  "updated": "2027-01-01T04:28:57.491Z",
   "baseUrl": "",
   "files": {
     "content.json": {
-      "sha256": "2f87487454819f860d2469ef51d828ba4b7c7a1f868348f8730aaf6d47c497ce",
-      "size": 45404
+      "sha256": "dff11095b8cf5d50c3aa06e70692fd42555b57534f6d8f9ff992ad09ba0fc8ea",
+      "size": 46354
     },
     "pdd.json": {
       "sha256": "84c88de2ff9ec74c580fe05b53a57662f7f5377764b51cff5e32c51ad28582bd",
@@ -21,8 +21,8 @@
       "size": 220491
     },
     "road_offline.json": {
-      "sha256": "c186be9db62e34f3dce4cdf639a831d4dc892a677b5d173e03e9de4a4bb1a0c6",
-      "size": 652907
+      "sha256": "27aa33459c95724063ba25c9ff2977011afcc276e3e727910f5849e2954a319d",
+      "size": 907296
     }
   }
 }

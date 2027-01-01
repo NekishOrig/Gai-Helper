@@ -208,6 +208,15 @@ def make_googlelike_style(base_style):
     for layer in style.get('layers', []):
         lid = layer.get('id', '')
         ltype = layer.get('type')
+        layout = layer.get('layout')
+        if isinstance(layout, dict):
+            text_field = layout.get('text-field')
+            # Русские подписи без дублирования на другом языке: в Bright для
+            # кириллицы склеивались name:latin + name:nonlatin ("Surgut Сургут",
+            # "Ob River Обь"), либо брался name_en. Оставляем один язык —
+            # name:ru с откатом на name (для объектов без русского перевода).
+            if text_field is not None and 'name' in json.dumps(text_field, ensure_ascii=False):
+                layout['text-field'] = ['coalesce', ['get', 'name:ru'], ['get', 'name']]
         p = layer.setdefault('paint', {})
 
         if lid in ('landuse-residential', 'landuse-suburb', 'landuse-railway'):
@@ -682,6 +691,12 @@ def main():
 
     log('Стиль: OpenFreeMap Bright + Google-подобная палитра (данные © OpenStreetMap contributors, ODbL 1.0)')
     style = make_googlelike_style(fetch_style())
+    from vector_tile_proxy import TileProxy
+
+    proxy = TileProxy(style, os.path.join(CACHE_DIR, 'tile-proxy-cache'), concurrency=4, retries=5)
+    proxy.start()
+    style = proxy.rewrite_style(style)
+    log(f'Локальный кэширующий прокси тайлов: 127.0.0.1:{proxy.port}')
 
     maplibre_js = os.path.join(CACHE_DIR, 'maplibre-gl.js')
     maplibre_css = os.path.join(CACHE_DIR, 'maplibre-gl.css')
@@ -697,7 +712,7 @@ def main():
     renderer = Renderer(edge_path, page_path, scale=args.scale)
     try:
         renderer.start()
-        if args.only in ('all', 'overview') and not zoom_filter and (args.scale <= 1 or args.only == 'overview'):
+        if args.only in ('all', 'overview') and not zoom_filter and (args.scale <= 1 or args.scale == 2 or args.only == 'overview'):
             build_overview(renderer)
         for set_cfg in SETS:
             if args.only in ('all', set_cfg['name']):
@@ -707,6 +722,8 @@ def main():
             log(f'Предупреждения рендера (последние ошибки загрузки): {errs}')
     finally:
         renderer.close()
+        log(f'Прокси тайлов: попаданий в кэш {proxy.hits}, загружено {proxy.misses}')
+        proxy.stop()
 
     verify_outputs(args.only, zoom_filter, args.scale)
     log('Готово.')

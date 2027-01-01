@@ -76,14 +76,25 @@ final class NativeMapView: UIView {
     private var levelBounds: [Int: LevelBounds] = [:]
     private var remoteTilesEnabled = false
     private var remoteTileUrlTemplate = ""
+    private var remoteSources: [(template: String, restyle: Bool)] = []
     private var remoteMinZoom = 11
     private var remoteMaxZoom = 17
+    // Пакет детальных тайлов региона из map-region/ на GitHub
+    private var regionManifestUrl = ""
+    private var regionManifestFallbackUrl = ""
+    private let regionLock = NSLock()
+    private var regionLoaded = false
+    private var regionTileTemplate = ""
+    private var regionMinZoom = 11
+    private var regionMaxZoom = 17
+    private var regionRanges: [Int: TileRange] = [:]
+    private var lastPrefetchTime: CFTimeInterval = 0
     private var remoteRetryAfter: [String: TimeInterval] = [:]
     private let remoteTileDir: URL = {
         let fm = FileManager.default
         let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        return base.appendingPathComponent("GaiMapTilesV3", isDirectory: true)
+        return base.appendingPathComponent("GaiMapTilesV4", isDirectory: true)
     }()
     // Ограничение дискового кэша удалённых тайлов: как в SW (6000 файлов), плюс лимит по объёму.
     private static let remoteTileCacheMaxFiles = 6000
@@ -268,8 +279,18 @@ final class NativeMapView: UIView {
         levelBounds.removeAll()
         remoteTilesEnabled = false
         remoteTileUrlTemplate = ""
+        remoteSources.removeAll()
         remoteMinZoom = 11
         remoteMaxZoom = 17
+        regionManifestUrl = ""
+        regionManifestFallbackUrl = ""
+        regionLock.lock()
+        regionLoaded = false
+        regionTileTemplate = ""
+        regionMinZoom = 11
+        regionMaxZoom = 17
+        regionRanges.removeAll()
+        regionLock.unlock()
         remoteRetryAfter.removeAll()
         failedTileRetryAfter.removeAll()
 
@@ -280,11 +301,38 @@ final class NativeMapView: UIView {
             tileSize = max(64, Self.intValue(tiles["tile_size_px"]) ?? 256)
             if let remote = tiles["remote"] as? [String: Any] {
                 let enabled = (remote["enabled"] as? Bool) ?? true
-                if enabled, let url = remote["url"] as? String, !url.isEmpty {
-                    remoteTilesEnabled = true
-                    remoteTileUrlTemplate = url
-                    remoteMinZoom = max(minZoom, Self.intValue(remote["min_zoom"]) ?? 11)
-                    remoteMaxZoom = min(maxZoom, max(remoteMinZoom, Self.intValue(remote["max_zoom"]) ?? maxZoom))
+                if enabled {
+                    if let urls = remote["urls"] as? [Any] {
+                        for item in urls {
+                            if let url = item as? String, !url.isEmpty {
+                                remoteSources.append((url, true))
+                            } else if let obj = item as? [String: Any],
+                                      let url = obj["url"] as? String, !url.isEmpty {
+                                let restyle = ((obj["restyle"] as? Bool) ?? true)
+                                    && ((obj["restyled_on_device"] as? Bool) ?? true)
+                                remoteSources.append((url, restyle))
+                            }
+                        }
+                    }
+                    if remoteSources.isEmpty, let url = remote["url"] as? String, !url.isEmpty {
+                        remoteSources.append((url, (remote["restyled_on_device"] as? Bool) ?? true))
+                    }
+                    if let first = remoteSources.first {
+                        remoteTilesEnabled = true
+                        remoteTileUrlTemplate = first.template
+                        remoteMinZoom = max(minZoom, Self.intValue(remote["min_zoom"]) ?? 11)
+                        remoteMaxZoom = min(maxZoom, max(remoteMinZoom, Self.intValue(remote["max_zoom"]) ?? maxZoom))
+                    }
+                }
+            }
+            if let regionRemote = tiles["remote_region"] as? [String: Any] {
+                let enabled = (regionRemote["enabled"] as? Bool) ?? true
+                if enabled, let manifest = regionRemote["manifest_url"] as? String, !manifest.isEmpty {
+                    regionManifestUrl = manifest
+                    if let fallbacks = regionRemote["fallback_manifest_urls"] as? [Any],
+                       let first = fallbacks.first as? String {
+                        regionManifestFallbackUrl = first
+                    }
                 }
             }
             if let sets = tiles["offline_sets"] as? [Any] {
@@ -313,7 +361,78 @@ final class NativeMapView: UIView {
         buildTilePaths()
         zoom = clampZoom(zoom)
         clampCurrentCenter()
+        if !regionManifestUrl.isEmpty {
+            loadRegionManifest(primary: regionManifestUrl, fallback: regionManifestFallbackUrl)
+        }
         setNeedsDisplay()
+    }
+
+    private static func fetchRegionManifestJson(_ urlString: String) -> [String: Any]? {
+        guard let url = URL(string: urlString) else { return nil }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+        request.setValue("GaiHelper/1.0 (iOS; map-region manifest)", forHTTPHeaderField: "User-Agent")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let sem = DispatchSemaphore(value: 0)
+        let box = MapDataBox()
+        URLSession.shared.dataTask(with: request) { data, response, _ in
+            defer { sem.signal() }
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+                  let data = data, !data.isEmpty, data.count < 1024 * 1024 else { return }
+            box.data = data
+        }.resume()
+        _ = sem.wait(timeout: .now() + 10)
+        guard let data = box.data,
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return obj
+    }
+
+    private func loadRegionManifest(primary: String, fallback: String) {
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            guard let self = self else { return }
+            var used = primary
+            var manifest = Self.fetchRegionManifestJson(primary)
+            if manifest == nil && !fallback.isEmpty {
+                used = fallback
+                manifest = Self.fetchRegionManifestJson(fallback)
+            }
+            guard let manifest = manifest else { return }
+            let rawTiles = (manifest["tiles"] as? [Any])?.compactMap { $0 as? String } ?? []
+            var template = rawTiles.first ?? (manifest["tile"] as? String) ?? ""
+            if template.isEmpty { return }
+            if let base = URL(string: used), let abs = URL(string: template, relativeTo: base) {
+                template = abs.absoluteString
+            }
+            guard let rawRanges = manifest["ranges"] as? [String: Any] else { return }
+            var ranges: [Int: TileRange] = [:]
+            var minZ = 99
+            var maxZ = 0
+            for (key, value) in rawRanges {
+                guard let z = Int(key), let range = value as? [String: Any] else { continue }
+                let xMin = Self.intValue(range["xMin"]) ?? 0
+                let xMax = Self.intValue(range["xMax"]) ?? 0
+                let yMin = Self.intValue(range["yMin"]) ?? 0
+                let yMax = Self.intValue(range["yMax"]) ?? 0
+                if xMax >= xMin && yMax >= yMin {
+                    ranges[z] = TileRange(xMin: xMin, xMax: xMax, yMin: yMin, yMax: yMax)
+                    minZ = min(minZ, z)
+                    maxZ = max(maxZ, z)
+                }
+            }
+            if ranges.isEmpty { return }
+            let declaredMin = Self.intValue(manifest["min_zoom"]) ?? minZ
+            let declaredMax = Self.intValue(manifest["max_zoom"]) ?? maxZ
+            DispatchQueue.main.async {
+                guard !self.destroyed else { return }
+                self.regionLock.lock()
+                self.regionTileTemplate = template
+                self.regionMinZoom = max(self.minZoom, declaredMin)
+                self.regionMaxZoom = min(self.maxZoom, max(self.regionMinZoom, declaredMax))
+                self.regionRanges = ranges
+                self.regionLoaded = true
+                self.regionLock.unlock()
+                self.setNeedsDisplay()
+            }
+        }
     }
 
     private func toAssetPath(_ raw: String?) -> String {
@@ -429,13 +548,24 @@ final class NativeMapView: UIView {
         viewportH = vpH
         if roundCorners != round {
             roundCorners = round
-            layer.cornerRadius = round ? 12 : 0
-            layer.masksToBounds = round
         }
         if changed {
             if viewportW > 0 && viewportH > 0 { clampCurrentCenter() }
             setNeedsDisplay()
         }
+    }
+
+    // Скругляем только те углы обрезанного view, которые совпадают с углами
+    // HTML-рамки #mapWrap: при прокрутке карта не выходит за скруглённую рамку.
+    func setCornerFrame(top: Bool, right: Bool, bottom: Bool, left: Bool) {
+        var mask: CACornerMask = []
+        if top && left { mask.insert(.layerMinXMinYCorner) }
+        if top && right { mask.insert(.layerMaxXMinYCorner) }
+        if bottom && right { mask.insert(.layerMaxXMaxYCorner) }
+        if bottom && left { mask.insert(.layerMinXMaxYCorner) }
+        layer.cornerRadius = mask.isEmpty ? 0 : 12
+        layer.maskedCorners = mask
+        layer.masksToBounds = true
     }
 
     func cancelAnimations() {
@@ -830,6 +960,30 @@ final class NativeMapView: UIView {
         return x >= 0 && y >= 0 && x < n && y < n
     }
 
+    private func isRegionEligible(_ level: Int, _ x: Int, _ y: Int) -> Bool {
+        regionLock.lock()
+        defer { regionLock.unlock() }
+        guard regionLoaded, level >= regionMinZoom, level <= regionMaxZoom else { return false }
+        let n = 1 << level
+        if x < 0 || y < 0 || x >= n || y >= n { return false }
+        guard let tr = regionRanges[level] else { return false }
+        return x >= tr.xMin && x <= tr.xMax && y >= tr.yMin && y <= tr.yMax
+    }
+
+    private func isAnyRemoteEligible(_ level: Int, _ x: Int, _ y: Int) -> Bool {
+        return isRegionEligible(level, x, y) || isRemoteEligible(level, x, y)
+    }
+
+    private func regionTileUrlString(_ level: Int, _ x: Int, _ y: Int) -> String? {
+        regionLock.lock()
+        defer { regionLock.unlock() }
+        guard regionLoaded, !regionTileTemplate.isEmpty else { return nil }
+        return regionTileTemplate
+            .replacingOccurrences(of: "{z}", with: String(level))
+            .replacingOccurrences(of: "{x}", with: String(x))
+            .replacingOccurrences(of: "{y}", with: String(y))
+    }
+
     private func remoteTileKey(_ level: Int, _ x: Int, _ y: Int) -> String {
         return "remote:\(level)/\(x)/\(y)"
     }
@@ -842,7 +996,7 @@ final class NativeMapView: UIView {
     }
 
     private func hasRequestableRemote(_ level: Int, _ x: Int, _ y: Int) -> Bool {
-        guard isRemoteEligible(level, x, y) else { return false }
+        guard isAnyRemoteEligible(level, x, y) else { return false }
         if let retry = remoteRetryAfter[remoteTileKey(level, x, y)], CACurrentMediaTime() < retry { return false }
         return true
     }
@@ -996,14 +1150,16 @@ final class NativeMapView: UIView {
 
     private func requestRemoteTile(_ level: Int, _ x: Int, _ y: Int) {
         let key = remoteTileKey(level, x, y)
-        if pendingTiles.contains(key) || !isRemoteEligible(level, x, y) { return }
+        if pendingTiles.contains(key) || !isAnyRemoteEligible(level, x, y) { return }
         if let retry = remoteRetryAfter[key], CACurrentMediaTime() < retry { return }
         pendingTiles.insert(key)
         let file = remoteTileFile(level, x, y)
-        let urlString = remoteTileUrlTemplate
+        let legacyUrlString = remoteTileUrlTemplate
             .replacingOccurrences(of: "{z}", with: String(level))
             .replacingOccurrences(of: "{x}", with: String(x))
             .replacingOccurrences(of: "{y}", with: String(y))
+        let regionUrlString = isRegionEligible(level, x, y) ? regionTileUrlString(level, x, y) : nil
+        let legacySources = remoteSources
         tileQueue.async { [weak self] in
             var image: UIImage? = nil
             let fm = FileManager.default
@@ -1011,17 +1167,39 @@ final class NativeMapView: UIView {
                 image = diskImage
                 // Продлеваем жизнь часто используемого тайла в дисковом кэше.
                 try? fm.setAttributes([.modificationDate: Date()], ofItemAtPath: file.path)
-            } else if let url = URL(string: urlString), let data = Self.fetchRemoteTileData(url) {
-                let decoded = UIImage(data: data)
-                let styled = decoded.flatMap { Self.restyleRemoteImage($0) } ?? decoded
-                if let styled = styled {
+            } else {
+                var data: Data? = nil
+                var needRestyle = true
+                if let ru = regionUrlString, let url = URL(string: ru), let d = Self.fetchRemoteTileData(url) {
+                    data = d
+                    needRestyle = false
+                }
+                if data == nil {
+                    for src in legacySources {
+                        let legacy = src.template
+                            .replacingOccurrences(of: "{z}", with: String(level))
+                            .replacingOccurrences(of: "{x}", with: String(x))
+                            .replacingOccurrences(of: "{y}", with: String(y))
+                        if let url = URL(string: legacy), let d = Self.fetchRemoteTileData(url) {
+                            data = d
+                            needRestyle = src.restyle
+                            break
+                        }
+                    }
+                }
+                if data == nil, let url = URL(string: legacyUrlString), let d = Self.fetchRemoteTileData(url) {
+                    data = d
+                    needRestyle = true
+                }
+                if let data = data, let decoded = UIImage(data: data) {
+                    let finalImage = needRestyle ? (Self.restyleRemoteImage(decoded) ?? decoded) : decoded
                     let dir = file.deletingLastPathComponent()
                     try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
-                    if let png = styled.pngData() {
+                    if let png = finalImage.pngData() {
                         try? png.write(to: file, options: .atomic)
                         self?.maybeTrimRemoteTileCache()
                     }
-                    image = styled
+                    image = finalImage
                 }
             }
             DispatchQueue.main.async {
@@ -1076,7 +1254,7 @@ final class NativeMapView: UIView {
                     let ay = y >> delta
                     let key = tileKey(level, ax, ay)
                     let bundledPath = tilePaths[key]
-                    let remote = bundledPath == nil && isRemoteEligible(level, ax, ay)
+                    let remote = bundledPath == nil && isAnyRemoteEligible(level, ax, ay)
                     if bundledPath == nil && !remote { continue }
                     if let path = bundledPath {
                         if !bundledSlotUsed {
@@ -1125,6 +1303,28 @@ final class NativeMapView: UIView {
                 UIImage(cgImage: cropped, scale: tile.scale, orientation: tile.imageOrientation).draw(in: dst)
             }
         }
+        prefetchAround(targetLevel, minX: minX, maxX: maxX, minY: minY, maxY: maxY)
+    }
+
+    private func prefetchAround(_ targetLevel: Int, minX: Int, maxX: Int, minY: Int, maxY: Int) {
+        let now = CACurrentMediaTime()
+        if now - lastPrefetchTime < 0.45 { return }
+        lastPrefetchTime = now
+        let n = 1 << targetLevel
+        let x0 = max(0, minX - 1)
+        let x1 = min(n - 1, maxX + 1)
+        let y0 = max(0, minY - 1)
+        let y1 = min(n - 1, maxY + 1)
+        for x in x0...x1 {
+            for y in y0...y1 {
+                if x >= minX && x <= maxX && y >= minY && y <= maxY { continue }
+                if hasRequestableTile(targetLevel, x, y) {
+                    _ = getTileImage(tilePaths[tileKey(targetLevel, x, y)] ?? "")
+                } else if isAnyRemoteEligible(targetLevel, x, y) {
+                    _ = resolveRemoteImage(targetLevel, x, y)
+                }
+            }
+        }
     }
 
     private func drawMap(_ ctx: CGContext) {
@@ -1140,7 +1340,8 @@ final class NativeMapView: UIView {
         if zoom < 10.5 {
             targetLevel = 10
         } else {
-            targetLevel = min(maxZoom, max(11, Int(zoom.rounded())))
+            // округляем вверх для резкости при дробном зуме
+            targetLevel = min(maxZoom, max(11, Int(ceil(Double(zoom) - 0.0001))))
         }
         drawBestTiles(targetLevel)
     }

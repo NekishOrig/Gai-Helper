@@ -26,6 +26,7 @@
         }
     </script>
     <link rel="stylesheet" href="./assets/vendor/fontawesome/css/all.min.css">
+    <link rel="stylesheet" href="./assets/vendor/maplibre/maplibre-gl.css">
     <link rel="stylesheet" href="./styles.css">
     <style>
         /* Карта: критичные стили встроены в HTML, чтобы не зависеть от кэша CSS */
@@ -70,6 +71,27 @@
            HTML-содержимое вьюпорта скрываем. */
         #mapViewport.native-map-mode > * {
             visibility: hidden !important;
+        }
+        /* Векторная карта MapLibre (OpenFreeMap Bright, русские подписи).
+           Старый DOM-тайловый рендер остаётся как запасной вариант. */
+        #mapLibre {
+            position: absolute;
+            inset: 0;
+            z-index: 0;
+            background: #f6f5f5;
+        }
+        #mapViewport.maplibre-mode #mapOverview,
+        #mapViewport.maplibre-mode #mapTiles {
+            display: none !important;
+        }
+        #mapViewport.maplibre-mode #mapLibre {
+            display: block !important;
+        }
+        #mapViewport #mapLibre.maplibregl-map {
+            font-family: inherit;
+        }
+        #mapViewport .maplibregl-canvas {
+            outline: none;
         }
     </style>
 
@@ -294,6 +316,7 @@
                             <div id="mapViewport" role="application" tabindex="0"
                                  data-content-aria-label="map.geo.mapAria"
                                  class="absolute inset-0 overflow-hidden touch-none select-none cursor-grab focus:outline-none focus:ring-2 focus:ring-inset focus:ring-sky-400/60">
+                                <div id="mapLibre" class="hidden absolute inset-0"></div>
                                 <!-- Обзорная карта z8 (офлайн-подложка, всегда под тайлами) -->
                                 <div id="mapOverview" class="absolute inset-0 map-overview pointer-events-none"></div>
                                 <!-- Слой детальных тайлов (только локальные офлайн-пакеты) -->
@@ -822,6 +845,7 @@
         </div>
     </div>
 
+    <script src="./assets/vendor/maplibre/maplibre-gl.js"></script>
     <script>
         'use strict';
 
@@ -1161,7 +1185,10 @@
             }
             // Карта на скрытой вкладке не знает своих размеров — пересчитать после показа
             if (page === 'map') {
-                requestAnimationFrame(renderMap);
+                requestAnimationFrame(() => {
+                    initMapLibreIfNeeded();
+                    renderMap();
+                });
                 // GPS запрашиваем только по действию пользователя (открытие вкладки карты)
                 if (!(opts && opts.skipGeo) && !state.geoRequested) {
                     state.geoRequested = true;
@@ -1982,6 +2009,7 @@
         // Карта: Web Mercator (EPSG:3857), офлайн-тайлы + онлайн, pan/zoom
         // ------------------------------------------------------------------
         const mapViewport = document.getElementById('mapViewport');
+        const mapLibreEl = document.getElementById('mapLibre');
         const mapOverview = document.getElementById('mapOverview');
         const mapTilesEl = document.getElementById('mapTiles');
         const mapMarker = document.getElementById('mapMarker');
@@ -2340,6 +2368,17 @@
             state.mapCenter = { lat: pos.lat, lon: pos.lon };
             const needZoom = state.mapZoom < 14;
             if (needZoom) state.mapZoom = 14;
+            if (mapLibre) {
+                try {
+                    mapLibre.easeTo({
+                        center: [pos.lon, pos.lat],
+                        zoom: needZoom ? 14 : mapLibre.getZoom(),
+                        duration: 320
+                    });
+                } catch (err) { /* ignore */ }
+                scheduleMapLibreUi();
+                return;
+            }
             if (isNativeMapActive()) {
                 nativeMapSetView({ lat: pos.lat, lon: pos.lon, zoom: needZoom ? 14 : null, animate: true });
                 syncNativeMapUi(true);
@@ -2363,8 +2402,8 @@
         }
 
         function updateMapZoomBtns(canFocus) {
-            if (mapZoomOutBtn) mapZoomOutBtn.disabled = !canFocus || state.mapZoom <= MAP_MIN_ZOOM;
-            if (mapZoomInBtn) mapZoomInBtn.disabled = !canFocus || state.mapZoom >= mapMaxZoom();
+            if (mapZoomOutBtn) mapZoomOutBtn.disabled = !canFocus || state.mapZoom <= MAP_MIN_ZOOM + 0.01;
+            if (mapZoomInBtn) mapZoomInBtn.disabled = !canFocus || state.mapZoom >= mapMaxZoom() - 0.01;
             if (mapLocateBtn) {
                 // Кнопка доступна и без координат: нажатие запускает определение GPS
                 mapLocateBtn.disabled = !state.mapMeta;
@@ -2479,12 +2518,27 @@
             const cfg = getMapTilesCfg();
             const remote = cfg && cfg.remote;
             if (!remote || remote.enabled === false) return null;
-            const url = String(remote.url || '').trim();
-            if (!url) return null;
+            const sources = [];
+            const add = (rawUrl, restyle, name) => {
+                const url = String(rawUrl || '').trim();
+                if (!url || sources.some((s) => s.url === url)) return;
+                sources.push({ url, restyle: restyle !== false, name: name || '' });
+            };
+            if (Array.isArray(remote.urls)) {
+                remote.urls.forEach((item) => {
+                    if (typeof item === 'string') {
+                        add(item, true, '');
+                    } else if (item && typeof item === 'object') {
+                        add(item.url, item.restyle !== false && item.restyled_on_device !== false, item.name || '');
+                    }
+                });
+            }
+            if (remote.url) add(remote.url, remote.restyled_on_device !== false, remote.name || '');
+            if (!sources.length) return null;
             const minZ = Math.max(MAP_MIN_ZOOM, Number(remote.min_zoom) || 11);
             const maxZ = Math.min(mapMaxZoom(), Number(remote.max_zoom) || mapMaxZoom());
             if (maxZ < minZ) return null;
-            return { url, minZ, maxZ };
+            return { sources, minZ, maxZ };
         }
 
         function remoteMapTile(z, x, y) {
@@ -2492,10 +2546,13 @@
             if (!cfg || z < cfg.minZ || z > cfg.maxZ) return null;
             const n = Math.pow(2, z);
             if (x < 0 || y < 0 || x >= n || y >= n) return null;
-            return {
-                url: cfg.url.replace('{z}', z).replace('{x}', x).replace('{y}', y),
-                z, x, y, exact: true, remote: true
-            };
+            const sources = cfg.sources.map((s) => ({
+                url: s.url.replace(/\{z\}/g, String(z)).replace(/\{x\}/g, String(x)).replace(/\{y\}/g, String(y)),
+                restyle: s.restyle,
+                name: s.name
+            }));
+            const firstUrl = sources.length ? sources[0].url : '';
+            return { url: firstUrl, sources, z, x, y, exact: true, remote: true };
         }
 
         function collectMapTilePlan(z, centerX, centerY, w, h, margin) {
@@ -2553,8 +2610,13 @@
                     }
                     const lower = offlineLowerTile(z, x, y);
                     if (lower) addSource(lower, false);
-                    const remote = remoteMapTile(z, x, y);
-                    if (remote) addSource(remote, false);
+                    const regionRemote = regionRemoteTileInfo(z, x, y);
+                    if (regionRemote) {
+                        addSource(regionRemote, false);
+                    } else {
+                        const remote = remoteMapTile(z, x, y);
+                        if (remote) addSource(remote, false);
+                    }
                 }
             }
             return needed;
@@ -2630,67 +2692,174 @@
 
         const REMOTE_STYLED_TILE_LIMIT = 400;
         const remoteStyledTiles = new Map();
-        function styleRemoteTileInto(img, url) {
-            img.dataset.remoteStyledSrc = url;
-            const cached = remoteStyledTiles.get(url);
+        const REMOTE_STYLED_CACHE = 'gai-map-styled-v1';
+        const REMOTE_STYLED_CACHE_LIMIT = 6000;
+        let remoteStyledCachePuts = 0;
+
+        function remoteStyledCacheKey(z, x, y) {
+            try { return new URL(`__gai_remote_tile__/${z}/${x}/${y}`, location.href).href; }
+            catch (err) { return `gai-remote-tile:${z}/${x}/${y}`; }
+        }
+
+        function fetchArrayBufferWithTimeout(url, timeoutMs) {
+            const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs || 6500) : null;
+            return fetch(url, { mode: 'cors', signal: ctrl ? ctrl.signal : undefined })
+                .then(async (res) => {
+                    if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : '?'));
+                    const type = res.headers.get('content-type') || 'image/png';
+                    if (type && !type.toLowerCase().startsWith('image/')) throw new Error('not image: ' + type);
+                    const buf = await res.arrayBuffer();
+                    if (!buf || buf.byteLength < 60) throw new Error('empty tile');
+                    return { buf, type };
+                })
+                .finally(() => { if (timer) clearTimeout(timer); });
+        }
+
+        async function restyleTileBufferToPng(buf, mime) {
+            const blob = new Blob([buf], { type: mime || 'image/png' });
+            let bitmap = null;
+            try {
+                if (typeof createImageBitmap === 'function') bitmap = await createImageBitmap(blob);
+            } catch (err) { bitmap = null; }
+            if (!bitmap) {
+                // запасной путь через <img> + blob URL
+                const url = URL.createObjectURL(blob);
+                try {
+                    bitmap = await new Promise((resolve, reject) => {
+                        const im = new Image();
+                        im.onload = () => resolve(im);
+                        im.onerror = () => reject(new Error('image decode failed'));
+                        im.src = url;
+                    });
+                } finally {
+                    try { URL.revokeObjectURL(url); } catch (err) { /* ignore */ }
+                }
+            }
+            const w = bitmap.width || bitmap.naturalWidth || 256;
+            const h = bitmap.height || bitmap.naturalHeight || 256;
+            let canvas = null;
+            let ctx = null;
+            if (typeof OffscreenCanvas !== 'undefined') {
+                canvas = new OffscreenCanvas(w, h);
+                ctx = canvas.getContext('2d', { willReadFrequently: true });
+            } else {
+                canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                ctx = canvas.getContext('2d', { willReadFrequently: true });
+            }
+            if (!ctx) throw new Error('canvas 2d unavailable');
+            ctx.drawImage(bitmap, 0, 0, w, h);
+            if (typeof bitmap.close === 'function') { try { bitmap.close(); } catch (err) { /* ignore */ } }
+            const imageData = ctx.getImageData(0, 0, w, h);
+            const data = imageData.data;
+            for (let i = 0; i < data.length; i += 4) {
+                const rgb = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+                let mapped = remoteStyleMemo.get(rgb);
+                if (mapped === undefined) mapped = restyleRemoteRgb(rgb);
+                data[i] = (mapped >> 16) & 0xff;
+                data[i + 1] = (mapped >> 8) & 0xff;
+                data[i + 2] = mapped & 0xff;
+            }
+            ctx.putImageData(imageData, 0, 0);
+            if (typeof canvas.convertToBlob === 'function') {
+                const outBlob = await canvas.convertToBlob({ type: 'image/png' });
+                return new Uint8Array(await outBlob.arrayBuffer());
+            }
+            const dataUrl = canvas.toDataURL('image/png');
+            const b64 = dataUrl.split(',')[1] || '';
+            const bin = atob(b64);
+            const out = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+            return out;
+        }
+
+        async function trimRemoteStyledCache(cache) {
+            try {
+                const keys = await cache.keys();
+                if (keys.length > REMOTE_STYLED_CACHE_LIMIT) {
+                    await Promise.all(keys.slice(0, keys.length - REMOTE_STYLED_CACHE_LIMIT).map((k) => cache.delete(k)));
+                }
+            } catch (err) { /* ignore */ }
+        }
+
+        // Загружает удалённый тайл с перебором источников (OSM.de -> OSM.org ->
+        // CARTO Voyager и т.п.), перекрашивает при необходимости и кэширует
+        // готовый результат в Cache Storage. Возвращает { data, type }.
+        async function fetchLegacyTileStyled(z, x, y) {
+            const cfg = getRemoteMapCfg();
+            if (!cfg) throw new Error('remote tiles disabled');
+            const key = remoteStyledCacheKey(z, x, y);
+            let cache = null;
+            try { if (typeof caches !== 'undefined') cache = await caches.open(REMOTE_STYLED_CACHE); } catch (err) { cache = null; }
+            if (cache) {
+                try {
+                    const hit = await cache.match(key);
+                    if (hit) {
+                        const type = hit.headers.get('content-type') || 'image/png';
+                        return { data: await hit.arrayBuffer(), type };
+                    }
+                } catch (err) { /* ignore */ }
+            }
+            let lastErr = null;
+            for (const src of cfg.sources) {
+                const url = src.url
+                    .replace(/\{z\}/g, String(z))
+                    .replace(/\{x\}/g, String(x))
+                    .replace(/\{y\}/g, String(y));
+                try {
+                    const fetched = await fetchArrayBufferWithTimeout(url, 6500);
+                    let out = fetched.buf;
+                    let outType = fetched.type || 'image/png';
+                    if (src.restyle) {
+                        out = await restyleTileBufferToPng(fetched.buf, fetched.type);
+                        outType = 'image/png';
+                    }
+                    if (cache) {
+                        try {
+                            await cache.put(key, new Response(out.slice(0), {
+                                status: 200,
+                                headers: { 'Content-Type': outType }
+                            }));
+                            remoteStyledCachePuts++;
+                            if (remoteStyledCachePuts % 32 === 0) trimRemoteStyledCache(cache);
+                        } catch (err) { /* ignore */ }
+                    }
+                    return { data: out, type: outType };
+                } catch (err) {
+                    lastErr = err;
+                }
+            }
+            throw lastErr || new Error('all remote tile sources failed');
+        }
+
+        function loadRemoteTileInto(img, source) {
+            const z = source.z, x = source.x, y = source.y;
+            const key = `${z}/${x}/${y}`;
+            img.dataset.remoteStyledSrc = key;
+            const cached = remoteStyledTiles.get(key);
             if (cached) {
                 img.src = cached;
                 return;
             }
-            const raw = new Image();
-            raw.crossOrigin = 'anonymous';
-            raw.decoding = 'async';
-            const fallback = () => {
-                try { if (img.dataset.remoteStyledSrc === url) img.src = url; } catch (err) { /* ignore */ }
-            };
-            raw.onload = () => {
+            (async () => {
                 try {
-                    const w = raw.naturalWidth || 256;
-                    const h = raw.naturalHeight || 256;
-                    const canvas = document.createElement('canvas');
-                    canvas.width = w;
-                    canvas.height = h;
-                    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-                    if (!ctx) { fallback(); return; }
-                    ctx.drawImage(raw, 0, 0, w, h);
-                    const imageData = ctx.getImageData(0, 0, w, h);
-                    const data = imageData.data;
-                    for (let i = 0; i < data.length; i += 4) {
-                        const rgb = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
-                        let mapped = remoteStyleMemo.get(rgb);
-                        if (mapped === undefined) mapped = restyleRemoteRgb(rgb);
-                        data[i] = (mapped >> 16) & 0xff;
-                        data[i + 1] = (mapped >> 8) & 0xff;
-                        data[i + 2] = mapped & 0xff;
+                    const res = await fetchLegacyTileStyled(z, x, y);
+                    const blob = new Blob([res.data], { type: res.type || 'image/png' });
+                    const objectUrl = URL.createObjectURL(blob);
+                    remoteStyledTiles.set(key, objectUrl);
+                    while (remoteStyledTiles.size > REMOTE_STYLED_TILE_LIMIT) {
+                        const oldestKey = remoteStyledTiles.keys().next().value;
+                        const oldestUrl = remoteStyledTiles.get(oldestKey);
+                        remoteStyledTiles.delete(oldestKey);
+                        try { if (oldestUrl && oldestUrl.startsWith('blob:')) URL.revokeObjectURL(oldestUrl); } catch (err) { /* ignore */ }
                     }
-                    ctx.putImageData(imageData, 0, 0);
-                    const finish = (styledUrl) => {
-                        remoteStyledTiles.set(url, styledUrl);
-                        while (remoteStyledTiles.size > REMOTE_STYLED_TILE_LIMIT) {
-                            const oldestKey = remoteStyledTiles.keys().next().value;
-                            const oldestUrl = remoteStyledTiles.get(oldestKey);
-                            remoteStyledTiles.delete(oldestKey);
-                            try { if (oldestUrl && oldestUrl.startsWith('blob:')) URL.revokeObjectURL(oldestUrl); } catch (err) { /* ignore */ }
-                        }
-                        if (img.dataset.remoteStyledSrc === url) img.src = styledUrl;
-                    };
-                    if (typeof canvas.toBlob === 'function') {
-                        canvas.toBlob(blob => {
-                            if (blob) {
-                                try { finish(URL.createObjectURL(blob)); } catch (err) { fallback(); }
-                            } else {
-                                fallback();
-                            }
-                        }, 'image/png');
-                    } else {
-                        finish(canvas.toDataURL('image/png'));
-                    }
+                    if (img.dataset.remoteStyledSrc === key) img.src = objectUrl;
                 } catch (err) {
-                    fallback();
+                    try { if (img.dataset.remoteStyledSrc === key) img.dispatchEvent(new Event('error')); } catch (e) { /* ignore */ }
                 }
-            };
-            raw.onerror = fallback;
-            raw.src = url;
+            })();
         }
 
         // Заранее подгружаем и декодируем тайлы текущей и следующих зумов,
@@ -2709,7 +2878,7 @@
                     plan.forEach(info => {
                         // Remote detail tiles are only fetched for the current viewport
                         // in renderMapTiles; don't prefetch them aggressively.
-                        if (info.source.remote) return;
+                        if (info.source.remote || info.source.regionRemote) return;
                         const url = info.source.url;
                         if (renderedUrls.has(url)) return;
                         let absUrl = url;
@@ -2767,11 +2936,14 @@
             needed.forEach((info, domKey) => {
                 let img = tiles.get(domKey);
                 if (!img) {
-                    img = info.source.remote ? null : takePreloadedMapImage(info.source.url);
+                    img = (info.source.remote || info.source.regionRemote) ? null : takePreloadedMapImage(info.source.url);
                     if (!img) {
                         img = new Image();
                         if (info.source.remote) {
-                            styleRemoteTileInto(img, info.source.url);
+                            loadRemoteTileInto(img, info.source);
+                        } else if (info.source.regionRemote) {
+                            img.crossOrigin = 'anonymous';
+                            img.src = info.source.url;
                         } else {
                             img.src = info.source.url;
                         }
@@ -2835,12 +3007,761 @@
             }
             if (mapZoomLabel) {
                 const mppText = mpp < 10 ? mpp.toFixed(2).replace('.', ',') : String(Math.round(mpp));
-                mapZoomLabel.textContent = typographText(fmt(getContent('map.geo.zoomLabel', ''), { z, mpp: mppText }));
+                const zRounded = Math.round(z * 10) / 10;
+                const zText = Number.isInteger(zRounded) ? String(zRounded) : String(zRounded).replace('.', ',');
+                mapZoomLabel.textContent = typographText(fmt(getContent('map.geo.zoomLabel', ''), { z: zText, mpp: mppText }));
             }
+        }
+
+        // ------------------------------------------------------------------
+        // Векторная карта MapLibre GL JS (OpenFreeMap Bright, Google-палитра,
+        // русские подписи). Онлайн — векторные тайлы всего мира на всех зумах
+        // (чётко на любом DPR, без дублей языков). Офлайн — локальные @2x
+        // тайлы Сургута и района из APK. Старый DOM-рендер — запасной.
+        // ------------------------------------------------------------------
+        let mapLibre = null;
+        let mapLibreInitStarted = false;
+        let mapLibreFailed = false;
+        let mapLibreMode = '';
+        let mapLibreStyleOnlineCache = null;
+        let mapLibreStyleOfflineCache = null;
+        let mapLibreLastW = 0;
+        let mapLibreLastH = 0;
+        let mapLibreOnlineCheckTimer = null;
+        let mapLibreRetryTimer = null;
+        let mapLibreRetryDelay = 2500;
+        let mapLibreOnlineErrorCount = 0;
+        let mapLibreUiRaf = null;
+
+        // ------------------------------------------------------------------
+        // Удалённый пакет детальных тайлов региона (папка map-region/ в GitHub):
+        // manifest.json + tiles/{z}/{x}/{y}.webp. Скачивается по сети и
+        // сохраняется в Cache Storage (офлайн). APK не раздувается.
+        // ------------------------------------------------------------------
+        const REGION_CACHE_NAME = 'gai-map-region-v1';
+        const REGION_CACHE_MAX_TILES = 12000;
+        let regionRemoteManifest = null;
+        let regionRemotePromise = null;
+        let regionRemoteFailedAt = 0;
+        let regionProtocolRegistered = false;
+        let regionPrefetchTimer = null;
+        let regionCachePutCount = 0;
+        let regionPrefetchQueue = [];
+        let regionPrefetchActive = 0;
+
+        function getRegionRemoteCfg() {
+            const cfg = getMapTilesCfg();
+            const rr = cfg && cfg.remote_region;
+            if (!rr || rr.enabled === false) return null;
+            const manifestUrls = [];
+            if (rr.manifest_url) manifestUrls.push(String(rr.manifest_url).trim());
+            if (Array.isArray(rr.fallback_manifest_urls)) {
+                rr.fallback_manifest_urls.forEach((u) => {
+                    const s = String(u || '').trim();
+                    if (s) manifestUrls.push(s);
+                });
+            }
+            const unique = Array.from(new Set(manifestUrls.filter(Boolean)));
+            if (!unique.length) return null;
+            return { manifestUrls: unique, prefetch: rr.prefetch !== false };
+        }
+
+        function fetchJsonWithTimeout(url, timeoutMs) {
+            const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+            return fetch(url, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+                .then((res) => {
+                    if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : '?'));
+                    return res.json();
+                })
+                .finally(() => { if (timer) clearTimeout(timer); });
+        }
+
+        function normalizeRegionManifest(raw, manifestUrl) {
+            if (!raw || typeof raw !== 'object') return null;
+            const templateList = Array.isArray(raw.tiles) ? raw.tiles
+                : (raw.tile ? [raw.tile] : (raw.path ? [raw.path] : []));
+            const templates = templateList.map((t) => String(t || '').trim()).filter(Boolean);
+            if (!templates.length) return null;
+            if (!raw.ranges || typeof raw.ranges !== 'object') return null;
+            const ranges = {};
+            const zooms = [];
+            Object.keys(raw.ranges).forEach((key) => {
+                const z = Number(key);
+                const r = raw.ranges[key];
+                if (!Number.isInteger(z) || z < 1 || z > 24 || !r) return;
+                const xMin = Number(r.xMin), xMax = Number(r.xMax), yMin = Number(r.yMin), yMax = Number(r.yMax);
+                if (![xMin, xMax, yMin, yMax].every(Number.isFinite)) return;
+                if (xMax < xMin || yMax < yMin) return;
+                ranges[String(z)] = { xMin, xMax, yMin, yMax };
+                zooms.push(z);
+            });
+            if (!zooms.length) return null;
+            zooms.sort((a, b) => a - b);
+            return {
+                id: String(raw.id || 'region'),
+                version: String(raw.version || ''),
+                templates,
+                ranges,
+                minZoom: zooms[0],
+                maxZoom: zooms[zooms.length - 1],
+                tileSize: Number(raw.tile_size_css || raw.tile_size) || 256,
+                attribution: String(raw.attribution || ''),
+                url: manifestUrl
+            };
+        }
+
+        function loadRegionManifest(force) {
+            if (regionRemoteManifest && !force) return Promise.resolve(regionRemoteManifest);
+            const cfg = getRegionRemoteCfg();
+            if (!cfg) return Promise.resolve(null);
+            if (!force && regionRemoteFailedAt && Date.now() - regionRemoteFailedAt < 60000) return Promise.resolve(null);
+            if (regionRemotePromise && !force) return regionRemotePromise;
+            regionRemotePromise = (async () => {
+                for (const url of cfg.manifestUrls) {
+                    try {
+                        const raw = await fetchJsonWithTimeout(url, 3500);
+                        const manifest = normalizeRegionManifest(raw, url);
+                        if (manifest) {
+                            regionRemoteManifest = manifest;
+                            regionRemoteFailedAt = 0;
+                            mapLibreStyleOfflineCache = null;
+                            return manifest;
+                        }
+                    } catch (err) { /* пробуем следующий URL */ }
+                }
+                regionRemoteFailedAt = Date.now();
+                return null;
+            })().finally(() => { regionRemotePromise = null; });
+            return regionRemotePromise;
+        }
+
+        function regionTileUrlFromManifest(manifest, z, x, y) {
+            if (!manifest) return null;
+            const range = manifest.ranges && manifest.ranges[String(z)];
+            if (!range || x < range.xMin || x > range.xMax || y < range.yMin || y > range.yMax) return null;
+            const template = manifest.templates[0];
+            if (!template) return null;
+            const filled = template
+                .replace(/\{z\}/g, String(z))
+                .replace(/\{x\}/g, String(x))
+                .replace(/\{y\}/g, String(y));
+            try {
+                return new URL(filled, manifest.url).href;
+            } catch (err) {
+                return filled;
+            }
+        }
+
+        function regionRemoteTileInfo(z, x, y) {
+            const manifest = regionRemoteManifest;
+            if (!manifest) return null;
+            const range = manifest.ranges[String(z)];
+            if (!range || x < range.xMin || x > range.xMax || y < range.yMin || y > range.yMax) return null;
+            const url = regionTileUrlFromManifest(manifest, z, x, y);
+            if (!url) return null;
+            return { url, z, x, y, exact: true, regionRemote: true };
+        }
+
+        async function trimRegionCache(cache) {
+            try {
+                const keys = await cache.keys();
+                if (keys.length > REGION_CACHE_MAX_TILES) {
+                    await Promise.all(keys.slice(0, keys.length - REGION_CACHE_MAX_TILES).map((k) => cache.delete(k)));
+                }
+            } catch (err) { /* ignore */ }
+        }
+
+        async function regionFetchTileBuffer(url, timeoutMs) {
+            let cache = null;
+            try { if (typeof caches !== 'undefined') cache = await caches.open(REGION_CACHE_NAME); } catch (err) { cache = null; }
+            if (cache) {
+                try {
+                    const hit = await cache.match(url);
+                    if (hit) return await hit.arrayBuffer();
+                } catch (err) { /* ignore */ }
+            }
+            const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs || 9000) : null;
+            try {
+                const res = await fetch(url, { mode: 'cors', signal: ctrl ? ctrl.signal : undefined });
+                if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : '?'));
+                const buf = await res.arrayBuffer();
+                if (cache) {
+                    try {
+                        const type = res.headers.get('content-type') || 'image/webp';
+                        await cache.put(url, new Response(buf.slice(0), { status: 200, headers: { 'Content-Type': type } }));
+                        regionCachePutCount++;
+                        if (regionCachePutCount % 64 === 0) trimRegionCache(cache);
+                    } catch (err) { /* ignore */ }
+                }
+                return buf;
+            } finally {
+                if (timer) clearTimeout(timer);
+            }
+        }
+
+        function ensureRegionProtocol() {
+            if (regionProtocolRegistered || !window.maplibregl || typeof window.maplibregl.addProtocol !== 'function') return;
+            try {
+                window.maplibregl.addProtocol('gai-region', async (params) => {
+                    const rawUrl = String(params && params.url || '');
+                    const m = rawUrl.match(/^gai-region:\/\/tile\/(\d+)\/(\d+)\/(\d+)(?:\.[a-z0-9]+)?$/i);
+                    if (!m) throw new Error('gai-region: bad tile url ' + rawUrl);
+                    const z = Number(m[1]), x = Number(m[2]), y = Number(m[3]);
+                    const info = regionRemoteTileInfo(z, x, y);
+                    if (!info) throw new Error('gai-region: tile not in manifest');
+                    const data = await regionFetchTileBuffer(info.url);
+                    return { data };
+                });
+                window.maplibregl.addProtocol('gai-osm', async (params) => {
+                    const rawUrl = String(params && params.url || '');
+                    const m = rawUrl.match(/^gai-osm:\/\/tile\/(\d+)\/(\d+)\/(\d+)(?:\.[a-z0-9]+)?$/i);
+                    if (!m) throw new Error('gai-osm: bad tile url ' + rawUrl);
+                    const z = Number(m[1]), x = Number(m[2]), y = Number(m[3]);
+                    const res = await fetchLegacyTileStyled(z, x, y);
+                    return { data: res.data };
+                });
+                regionProtocolRegistered = true;
+            } catch (err) {
+                console.warn('Не удалось зарегистрировать протокол gai-region:', err);
+            }
+        }
+
+        function scheduleRegionPrefetch(z, center, w, h) {
+            if (!state.mapMeta || !state.mapMeta.coverage) return;
+            if (!center || !w || !h || state.currentPage !== 'map') return;
+            const cfg = getRegionRemoteCfg();
+            if (!cfg || !cfg.prefetch) return;
+            if (navigator.onLine === false) return;
+            if (navigator.connection && navigator.connection.saveData) return;
+            if (regionPrefetchTimer != null) clearTimeout(regionPrefetchTimer);
+            regionPrefetchTimer = setTimeout(async () => {
+                regionPrefetchTimer = null;
+                let manifest = regionRemoteManifest;
+                if (!manifest) {
+                    try { manifest = await loadRegionManifest(); } catch (err) { manifest = null; }
+                }
+                if (!manifest) return;
+                if (navigator.onLine === false) return;
+                const mapZ = Math.floor(Number(z) || 0);
+                const zoomKeys = Object.keys(manifest.ranges).map(Number)
+                    .filter((rz) => rz >= mapZ - 1 && rz <= mapZ + 1)
+                    .sort((a, b) => Math.abs(a - mapZ) - Math.abs(b - mapZ));
+                if (!zoomKeys.length) return;
+                const T = MAP_TILE_SIZE;
+                for (const rz of zoomKeys) {
+                    const range = manifest.ranges[String(rz)];
+                    const cx = lonToWorldX(center.lon, rz);
+                    const cy = latToWorldY(center.lat, rz);
+                    const minX = Math.max(range.xMin, Math.floor((cx - w / 2) / T));
+                    const maxX = Math.min(range.xMax, Math.floor((cx + w / 2) / T));
+                    const minY = Math.max(range.yMin, Math.floor((cy - h / 2) / T));
+                    const maxY = Math.min(range.yMax, Math.floor((cy + h / 2) / T));
+                    for (let x = minX; x <= maxX; x++) {
+                        for (let y = minY; y <= maxY; y++) {
+                            regionPrefetchQueue.push([rz, x, y]);
+                        }
+                    }
+                    if (regionPrefetchQueue.length >= 48) break;
+                }
+                if (!regionPrefetchQueue.length) return;
+                const drain = () => {
+                    while (regionPrefetchActive < 3 && regionPrefetchQueue.length) {
+                        const [rz, x, y] = regionPrefetchQueue.shift();
+                        const url = regionTileUrlFromManifest(manifest, rz, x, y);
+                        if (!url) continue;
+                        regionPrefetchActive++;
+                        regionFetchTileBuffer(url, 9000)
+                            .catch(() => {})
+                            .finally(() => {
+                                regionPrefetchActive--;
+                                if (regionPrefetchQueue.length) drain();
+                            });
+                    }
+                };
+                drain();
+            }, 1200);
+        }
+
+        function isMapLibreActive() {
+            return !!mapLibre;
+        }
+
+        function mapLibreAbsUrl(path) {
+            try {
+                // new URL() кодирует {z}/{x}/{y} в %7B..%7D — MapLibre такие шаблоны
+                // не подставляет, поэтому возвращаем фигурные скобки обратно.
+                return new URL(path, location.href).href
+                    .replace(/%7B/gi, '{')
+                    .replace(/%7D/gi, '}');
+            } catch (err) { return String(path || ''); }
+        }
+
+        function mapTileRangeToBounds(range, z) {
+            const n = Math.pow(2, z);
+            const west = (range.xMin / n) * 360 - 180;
+            const east = ((range.xMax + 1) / n) * 360 - 180;
+            const latOfY = (y) => {
+                const m = Math.PI * (1 - (2 * y) / n);
+                return (180 / Math.PI) * Math.atan(Math.sinh(m));
+            };
+            return [west, latOfY(range.yMax + 1), east, latOfY(range.yMin)];
+        }
+
+        function buildMapLibreOfflineStyle(meta) {
+            if (meta && mapLibreStyleOfflineCache) return JSON.parse(JSON.stringify(mapLibreStyleOfflineCache));
+            const cov = getMapCoverage();
+            if (!cov) return null;
+            const style = {
+                version: 8,
+                name: 'gai-offline',
+                sources: {},
+                layers: [
+                    { id: 'local-bg', type: 'background', paint: { 'background-color': '#f6f5f5' } }
+                ]
+            };
+            const imgFile = (meta && meta.file_2x) ? meta.file_2x : ((meta && meta.file) || 'surgut-250km-googlelike.png');
+            style.sources['local-overview'] = {
+                type: 'image',
+                url: mapLibreAbsUrl('./assets/map/' + imgFile),
+                coordinates: [
+                    [cov.west, cov.north],
+                    [cov.east, cov.north],
+                    [cov.east, cov.south],
+                    [cov.west, cov.south]
+                ]
+            };
+            style.layers.push({
+                id: 'local-overview',
+                type: 'raster',
+                source: 'local-overview',
+                minzoom: MAP_MIN_ZOOM,
+                maxzoom: 10,
+                paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' }
+            });
+            const sets = meta && meta.tiles && Array.isArray(meta.tiles.offline_sets) ? meta.tiles.offline_sets : [];
+            const setLayerGroups = [];
+            sets.forEach((set) => {
+                if (!set || !set.ranges) return;
+                const setName = String(set.name || 'tiles').replace(/[^a-z0-9_-]/gi, '');
+                const template = set.path_2x ? set.path_2x : set.path;
+                if (!template) return;
+                const group = [];
+                const zooms = Object.keys(set.ranges).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+                zooms.forEach((z) => {
+                    const range = set.ranges[String(z)];
+                    if (!range) return;
+                    const sourceId = 'local-' + setName + '-z' + z;
+                    style.sources[sourceId] = {
+                        type: 'raster',
+                        tiles: [mapLibreAbsUrl(template)],
+                        tileSize: 256,
+                        minzoom: z,
+                        maxzoom: z,
+                        bounds: mapTileRangeToBounds(range, z)
+                    };
+                    group.push({
+                        id: sourceId,
+                        type: 'raster',
+                        source: sourceId,
+                        minzoom: z,
+                        maxzoom: (setName === 'region' || z === mapMaxZoom()) ? 24 : z + 1,
+                        paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' }
+                    });
+                });
+                if (group.length) setLayerGroups.push(group);
+            });
+            const legacyRemoteLayers = [];
+            const legacyCfg = getRemoteMapCfg();
+            if (legacyCfg) {
+                ensureRegionProtocol();
+                style.sources['legacy-remote'] = {
+                    type: 'raster',
+                    tiles: ['gai-osm://tile/{z}/{x}/{y}'],
+                    tileSize: 256,
+                    minzoom: legacyCfg.minZ,
+                    maxzoom: legacyCfg.maxZ,
+                    bounds: [cov.west, cov.south, cov.east, cov.north]
+                };
+                legacyRemoteLayers.push({
+                    id: 'legacy-remote',
+                    type: 'raster',
+                    source: 'legacy-remote',
+                    minzoom: legacyCfg.minZ,
+                    maxzoom: 24,
+                    paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' }
+                });
+            }
+            const remoteRegionLayers = [];
+            const rr = regionRemoteManifest;
+            if (rr && rr.templates && rr.templates.length) {
+                ensureRegionProtocol();
+                const zooms = Object.keys(rr.ranges).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+                const maxRz = zooms[zooms.length - 1];
+                zooms.forEach((z) => {
+                    const range = rr.ranges[String(z)];
+                    if (!range) return;
+                    const sourceId = 'region-remote-z' + z;
+                    style.sources[sourceId] = {
+                        type: 'raster',
+                        tiles: ['gai-region://tile/{z}/{x}/{y}'],
+                        tileSize: rr.tileSize || 256,
+                        minzoom: z,
+                        maxzoom: z,
+                        bounds: mapTileRangeToBounds(range, z)
+                    };
+                    remoteRegionLayers.push({
+                        id: sourceId,
+                        type: 'raster',
+                        source: sourceId,
+                        minzoom: z,
+                        maxzoom: z === maxRz ? 24 : z + 1,
+                        paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' }
+                    });
+                });
+            }
+            const remoteLayers = [...legacyRemoteLayers, ...remoteRegionLayers];
+            if (remoteLayers.length) {
+                if (setLayerGroups.length > 1) {
+                    // базовый регион z10 -> fallback OSM-источники -> пакет region (z11+) -> локальный Сургут
+                    style.layers.push(...setLayerGroups[0], ...remoteLayers);
+                    for (let i = 1; i < setLayerGroups.length; i++) style.layers.push(...setLayerGroups[i]);
+                } else {
+                    style.layers.push(...remoteLayers);
+                    setLayerGroups.forEach((group) => style.layers.push(...group));
+                }
+            } else {
+                setLayerGroups.forEach((group) => style.layers.push(...group));
+            }
+            mapLibreStyleOfflineCache = style;
+            return JSON.parse(JSON.stringify(style));
+        }
+
+        async function getMapLibreOnlineStyle() {
+            if (mapLibreStyleOnlineCache) return mapLibreStyleOnlineCache;
+            const res = await fetch('./assets/map/style-bright-ru.json', { cache: 'force-cache' });
+            if (!res.ok) throw new Error('style HTTP ' + res.status);
+            mapLibreStyleOnlineCache = await res.json();
+            return mapLibreStyleOnlineCache;
+        }
+
+        function scheduleMapLibreOfflineRetry() {
+            if (mapLibreRetryTimer) return;
+            mapLibreRetryTimer = setTimeout(async () => {
+                mapLibreRetryTimer = null;
+                if (!mapLibre || mapLibreMode !== 'offline') return;
+                if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                    mapLibreRetryDelay = Math.min(15000, mapLibreRetryDelay * 1.5);
+                    scheduleMapLibreOfflineRetry();
+                    return;
+                }
+                const ok = await probeMapLibreOnline();
+                if (ok && mapLibre && mapLibreMode === 'offline') {
+                    mapLibreRetryDelay = 2500;
+                    applyMapLibreConnectivity(true, { force: true });
+                } else if (mapLibre && mapLibreMode === 'offline') {
+                    mapLibreRetryDelay = Math.min(15000, mapLibreRetryDelay * 1.5);
+                    scheduleMapLibreOfflineRetry();
+                }
+            }, mapLibreRetryDelay);
+        }
+
+        async function probeMapLibreOnline() {
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+            const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timer = ctrl ? setTimeout(() => ctrl.abort(), 2800) : null;
+            try {
+                const res = await fetch('https://tiles.openfreemap.org/planet', {
+                    method: 'GET',
+                    cache: 'no-store',
+                    signal: ctrl ? ctrl.signal : undefined
+                });
+                return !!(res && res.ok);
+            } catch (err) {
+                return false;
+            } finally {
+                if (timer) clearTimeout(timer);
+            }
+        }
+
+        function updateMapLibreUi() {
+            if (!mapLibre || !mapViewport || !mapMarker) return;
+            const meta = state.mapMeta;
+            if (!meta || !meta.coverage) {
+                mapMarker.classList.add('hidden');
+                setMapOverlay(getContent('map.overlay.unavailable', ''));
+                if (mapScaleText) mapScaleText.textContent = '-';
+                if (mapScaleLine) mapScaleLine.style.width = '0px';
+                if (mapZoomLabel) mapZoomLabel.textContent = '-';
+                updateMapZoomBtns(false);
+                return;
+            }
+            const w = mapViewport.clientWidth;
+            const h = mapViewport.clientHeight;
+            if (!w || !h) return;
+            if (w !== mapLibreLastW || h !== mapLibreLastH) {
+                mapLibreLastW = w;
+                mapLibreLastH = h;
+                try { mapLibre.resize(); } catch (err) { /* ignore */ }
+            }
+            const center = mapLibre.getCenter();
+            const z = mapLibre.getZoom();
+            state.mapCenter = { lat: center.lat, lon: center.lng };
+            state.mapZoom = z;
+
+            const pos = state.geoPos;
+            let posInsideCoverage = false;
+            let screen = null;
+            if (pos && Number.isFinite(pos.lat) && Number.isFinite(pos.lon)) {
+                posInsideCoverage = isInsideCoverage(pos.lat, pos.lon);
+                if (posInsideCoverage) {
+                    const pt = mapLibre.project([pos.lon, pos.lat]);
+                    screen = { x: pt.x, y: pt.y };
+                }
+            }
+            const marginPx = 14;
+            const markerVisible = !!(screen &&
+                screen.x >= -marginPx && screen.x <= w + marginPx &&
+                screen.y >= -marginPx && screen.y <= h + marginPx);
+            if (markerVisible) {
+                mapMarker.classList.remove('hidden');
+                mapMarker.style.left = `${screen.x.toFixed(1)}px`;
+                mapMarker.style.top = `${screen.y.toFixed(1)}px`;
+            } else {
+                mapMarker.classList.add('hidden');
+            }
+            if (!pos) {
+                setMapOverlay(state.geoKind === 'error' ? getContent('map.overlay.noCoordsError', '') : getContent('map.overlay.waitingCoords', ''));
+            } else if (!posInsideCoverage) {
+                setMapOverlay(getContent('map.overlay.outsideCoverage', ''));
+            } else if (!markerVisible) {
+                setMapOverlay(getContent('map.overlay.markerOffscreen', ''));
+            } else {
+                setMapOverlay('');
+            }
+            updateMapScale(z, center.lat);
+            updateMapZoomBtns(true);
+        }
+
+        function scheduleMapLibreUi() {
+            if (mapLibreUiRaf != null) return;
+            mapLibreUiRaf = requestAnimationFrame(() => {
+                mapLibreUiRaf = null;
+                updateMapLibreUi();
+            });
+        }
+
+        function onMapLibreMove() {
+            if (!mapLibre) return;
+            const center = mapLibre.getCenter();
+            const z = mapLibre.getZoom();
+            state.mapCenter = { lat: center.lat, lon: center.lng };
+            state.mapZoom = z;
+            scheduleMapLibreUi();
+        }
+
+        async function applyMapLibreConnectivity(online, opts) {
+            if (!mapLibre) return;
+            const target = online ? 'online' : 'offline';
+            if (mapLibreMode === target && !(opts && opts.force)) return;
+            let style = null;
+            let useOnline = !!online;
+            if (useOnline) {
+                try {
+                    style = JSON.parse(JSON.stringify(await getMapLibreOnlineStyle()));
+                } catch (err) {
+                    useOnline = false;
+                }
+            }
+            if (!useOnline) {
+                ensureRegionProtocol();
+                try { await loadRegionManifest(); } catch (err) { /* ignore */ }
+                style = buildMapLibreOfflineStyle(state.mapMeta);
+            }
+            if (!style || !mapLibre) return;
+            mapLibreMode = useOnline ? 'online' : 'offline';
+            mapLibreOnlineErrorCount = 0;
+            if (mapLibreOnlineCheckTimer) {
+                clearTimeout(mapLibreOnlineCheckTimer);
+                mapLibreOnlineCheckTimer = null;
+            }
+            if (mapLibreRetryTimer) {
+                clearTimeout(mapLibreRetryTimer);
+                mapLibreRetryTimer = null;
+            }
+            try {
+                mapLibre.setStyle(style, { diff: false });
+            } catch (err) { /* ignore */ }
+            if (mapLibreMode === 'online') {
+                mapLibreOnlineCheckTimer = setTimeout(() => {
+                    mapLibreOnlineCheckTimer = null;
+                    if (!mapLibre || mapLibreMode !== 'online') return;
+                    let loaded = false;
+                    try { loaded = mapLibre.isSourceLoaded('openmaptiles'); } catch (err) { /* ignore */ }
+                    if (!loaded) applyMapLibreConnectivity(false);
+                }, 4500);
+            } else {
+                scheduleMapLibreOfflineRetry();
+            }
+            scheduleMapLibreUi();
+        }
+
+        function handleMapLibreOnlineError() {
+            if (!mapLibre || mapLibreMode !== 'online') return;
+            mapLibreOnlineErrorCount++;
+            if (mapLibreOnlineErrorCount >= 4) applyMapLibreConnectivity(false);
+        }
+
+        async function createMapLibre() {
+            if (!window.maplibregl || !mapLibreEl) throw new Error('maplibregl unavailable');
+            const meta = state.mapMeta;
+            const cov = getMapCoverage();
+            if (!meta || !cov) throw new Error('map meta unavailable');
+            ensureRegionProtocol();
+            const online = await probeMapLibreOnline();
+            let style = null;
+            let useOnline = online;
+            if (online) {
+                try {
+                    style = JSON.parse(JSON.stringify(await getMapLibreOnlineStyle()));
+                    // манифест region-пакета грузим в фоне, чтобы не задерживать старт онлайн-карты
+                    loadRegionManifest().catch(() => {});
+                } catch (err) {
+                    useOnline = false;
+                }
+            }
+            if (!useOnline) {
+                try { await loadRegionManifest(); } catch (err) { /* ignore */ }
+                style = buildMapLibreOfflineStyle(meta);
+            }
+            if (!style) throw new Error('map style unavailable');
+            const z = Math.max(MAP_MIN_ZOOM, Math.min(mapMaxZoom(), Number(state.mapZoom) || mapDefaultZoom()));
+            const map = new maplibregl.Map({
+                container: mapLibreEl,
+                style,
+                center: [state.mapCenter.lon, state.mapCenter.lat],
+                zoom: z,
+                minZoom: MAP_MIN_ZOOM,
+                maxZoom: mapMaxZoom(),
+                maxBounds: [[cov.west, cov.south], [cov.east, cov.north]],
+                attributionControl: false,
+                dragRotate: false,
+                pitchWithRotate: false,
+                touchPitch: false,
+                maxPitch: 0,
+                renderWorldCopies: false,
+                fadeDuration: 0,
+                antialias: true,
+                refreshExpiredTiles: false
+            });
+            mapLibre = map;
+            mapLibreMode = useOnline ? 'online' : 'offline';
+            mapLibreOnlineErrorCount = 0;
+            try { map.touchZoomRotate.disableRotation(); } catch (err) { /* ignore */ }
+            map.on('move', onMapLibreMove);
+            map.on('zoom', onMapLibreMove);
+            map.on('moveend', () => {
+                if (!mapLibre) return;
+                const c = mapLibre.getCenter();
+                const w = mapViewport ? mapViewport.clientWidth : 0;
+                const h = mapViewport ? mapViewport.clientHeight : 0;
+                scheduleRegionPrefetch(mapLibre.getZoom(), { lat: c.lat, lon: c.lng }, w, h);
+            });
+            map.on('dragstart', () => { state.mapFollow = false; state.mapAutoZoomed = true; });
+            map.on('zoomstart', () => { state.mapAutoZoomed = true; });
+            map.on('error', handleMapLibreOnlineError);
+            await new Promise((resolve, reject) => {
+                let done = false;
+                const timer = setTimeout(() => {
+                    if (done) return;
+                    done = true;
+                    reject(new Error('maplibre load timeout'));
+                }, 3500);
+                map.once('load', () => {
+                    if (done) return;
+                    done = true;
+                    clearTimeout(timer);
+                    resolve();
+                });
+            });
+            mapLibreLastW = 0;
+            mapLibreLastH = 0;
+            scheduleRegionPrefetch(map.getZoom(), { lat: map.getCenter().lat, lon: map.getCenter().lng },
+                mapViewport ? mapViewport.clientWidth : 0, mapViewport ? mapViewport.clientHeight : 0);
+            if (mapLibreMode === 'online') {
+                mapLibreOnlineCheckTimer = setTimeout(() => {
+                    mapLibreOnlineCheckTimer = null;
+                    if (!mapLibre || mapLibreMode !== 'online') return;
+                    let loaded = false;
+                    try { loaded = mapLibre.isSourceLoaded('openmaptiles'); } catch (err) { /* ignore */ }
+                    if (!loaded) applyMapLibreConnectivity(false);
+                }, 4500);
+            } else {
+                scheduleMapLibreOfflineRetry();
+            }
+        }
+
+        async function initMapLibreIfNeeded() {
+            if (mapLibre || mapLibreInitStarted || mapLibreFailed) return;
+            if (!state.mapMeta || !state.mapMeta.coverage) return;
+            if (state.currentPage !== 'map') return;
+            if (!window.maplibregl || !mapLibreEl) {
+                mapLibreFailed = true;
+                return;
+            }
+            mapLibreInitStarted = true;
+            try {
+                await createMapLibre();
+                if (!mapLibre) return;
+                if (mapViewport) mapViewport.classList.add('maplibre-mode');
+                if (mapLibreEl) mapLibreEl.classList.remove('hidden');
+                updateMapLibreUi();
+            } catch (err) {
+                console.warn('Векторная карта недоступна, используется растровая карта:', err);
+                mapLibreFailed = true;
+                try { if (mapLibre) mapLibre.remove(); } catch (e) { /* ignore */ }
+                mapLibre = null;
+                mapLibreMode = '';
+                if (mapLibreOnlineCheckTimer) {
+                    clearTimeout(mapLibreOnlineCheckTimer);
+                    mapLibreOnlineCheckTimer = null;
+                }
+                if (mapViewport) mapViewport.classList.remove('maplibre-mode');
+                if (mapLibreEl) mapLibreEl.classList.add('hidden');
+                renderMap();
+            }
+        }
+
+        function renderMapLibre() {
+            if (!mapLibre) return;
+            if (!state.mapMeta || !state.mapMeta.coverage) {
+                updateMapLibreUi();
+                return;
+            }
+            const w = mapViewport.clientWidth;
+            const h = mapViewport.clientHeight;
+            if (!w || !h) return;
+            let z = Number(state.mapZoom);
+            if (!Number.isFinite(z)) z = mapDefaultZoom();
+            z = Math.max(MAP_MIN_ZOOM, Math.min(mapMaxZoom(), z));
+            const center = state.mapCenter;
+            if (center && Number.isFinite(center.lat) && Number.isFinite(center.lon)) {
+                const mc = mapLibre.getCenter();
+                const mz = mapLibre.getZoom();
+                if (Math.abs(mc.lat - center.lat) > 1e-7 || Math.abs(mc.lng - center.lon) > 1e-7 || Math.abs(mz - z) > 1e-3) {
+                    mapLibre.jumpTo({ center: [center.lon, center.lat], zoom: z });
+                }
+            }
+            updateMapLibreUi();
         }
 
         function renderMap() {
             if (!mapViewport || !mapMarker) return;
+            if (mapLibre) {
+                renderMapLibre();
+                return;
+            }
             if (isNativeMapActive()) {
                 // Карту рисует нативная View; синхронизируем маркер, подписи и рамку контейнера.
                 nativeMapOverlayOverride = '';
@@ -2920,6 +3841,10 @@
 
         function panMapByScreenDelta(dxContent, dyContent) {
             if (!state.mapMeta || !state.mapMeta.coverage) return;
+            if (mapLibre) {
+                try { mapLibre.panBy([dxContent, dyContent], { duration: 0 }); } catch (err) { /* ignore */ }
+                return;
+            }
             const z = state.mapZoom;
             const cx = lonToWorldX(state.mapCenter.lon, z) - dxContent;
             const cy = latToWorldY(state.mapCenter.lat, z) - dyContent;
@@ -2930,6 +3855,15 @@
 
         function zoomMapBy(delta, clientX, clientY) {
             if (!state.mapMeta || !state.mapMeta.coverage) return;
+            if (mapLibre) {
+                const z0 = mapLibre.getZoom();
+                const next = Math.max(MAP_MIN_ZOOM, Math.min(mapMaxZoom(), Math.round(z0) + delta));
+                if (Math.abs(next - z0) < 1e-4) return;
+                state.mapZoom = next;
+                state.mapAutoZoomed = true;
+                mapLibre.easeTo({ zoom: next, duration: 180 });
+                return;
+            }
             const next = clampMapZoom(state.mapZoom + delta);
             if (next === state.mapZoom) return;
             const w = mapViewport.clientWidth;
@@ -2997,6 +3931,7 @@
             }
 
             mapViewport.addEventListener('pointerdown', (e) => {
+                if (mapLibre) return;
                 if (e.target && e.target.closest && e.target.closest('button')) return;
                 if (e.pointerType === 'mouse' && e.button !== 0) return;
                 try { mapViewport.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
@@ -3017,6 +3952,7 @@
             });
 
             mapViewport.addEventListener('pointermove', (e) => {
+                if (mapLibre) return;
                 if (!pointers.has(e.pointerId)) return;
                 pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
@@ -3053,6 +3989,7 @@
             });
 
             function endPointer(e) {
+                if (mapLibre) return;
                 if (!pointers.has(e.pointerId)) return;
                 pointers.delete(e.pointerId);
                 try { mapViewport.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
@@ -3082,6 +4019,7 @@
             mapViewport.addEventListener('pointercancel', endPointer);
 
             mapViewport.addEventListener('wheel', (e) => {
+                if (mapLibre) return;
                 e.preventDefault();
                 const now = Date.now();
                 if (now < wheelLockUntil) return;
@@ -3091,12 +4029,14 @@
             }, { passive: false });
 
             mapViewport.addEventListener('dblclick', (e) => {
+                if (mapLibre) return;
                 if (e.target && e.target.closest && e.target.closest('button')) return;
                 e.preventDefault();
                 zoomMapBy(1, e.clientX, e.clientY);
             });
 
             mapViewport.addEventListener('keydown', (e) => {
+                if (mapLibre) return;
                 if (e.key === '+' || e.key === '=') {
                     e.preventDefault();
                     zoomMapBy(1);
@@ -3133,10 +4073,18 @@
                 }
                 state.mapZoom = mapDefaultZoom();
                 bindMapGestures();
+                if (getRegionRemoteCfg()) {
+                    loadRegionManifest().then((m) => {
+                        if (m && !mapLibre && !isNativeMapActive() && state.currentPage === 'map') renderMap();
+                    }).catch(() => {});
+                }
                 if (state.geoPos && state.mapFollow) {
                     followGeoOnMap(state.geoPos.lat, state.geoPos.lon);
                 }
-                await initNativeMap();
+                // Сразу показываем офлайн-карту (DOM-тайлы), не дожидаясь
+                // проверки/инициализации MapLibre — карта не «висит» пустой.
+                renderMap();
+                await initMapLibreIfNeeded();
             } catch (err) {
                 console.warn('Не удалось загрузить метаданные карты:', err);
                 state.mapMeta = null;
@@ -3161,12 +4109,37 @@
         }
         // Нативная View живёт поверх WebView, поэтому её позицию синхронизируем
         // со скроллом страницы, адресной строкой/вьюпортом и поворотом экрана.
-        window.addEventListener('scroll', () => scheduleNativeMapBounds(false), { passive: true });
+        window.addEventListener('scroll', () => {
+            if (isNativeMapActive()) syncNativeMapBounds(false);
+        }, { passive: true });
+        document.addEventListener('scroll', () => {
+            if (isNativeMapActive()) syncNativeMapBounds(false);
+        }, { passive: true, capture: true });
         window.addEventListener('resize', () => scheduleNativeMapBounds(false));
         if (window.visualViewport) {
             window.visualViewport.addEventListener('resize', () => scheduleNativeMapBounds(false));
-            window.visualViewport.addEventListener('scroll', () => scheduleNativeMapBounds(false));
+            window.visualViewport.addEventListener('scroll', () => {
+                if (isNativeMapActive()) syncNativeMapBounds(false);
+            });
         }
+        window.addEventListener('offline', () => {
+            if (mapLibreRetryTimer) {
+                clearTimeout(mapLibreRetryTimer);
+                mapLibreRetryTimer = null;
+            }
+            if (mapLibre && mapLibreMode !== 'offline') applyMapLibreConnectivity(false, { force: true });
+        });
+        window.addEventListener('online', () => {
+            if (mapLibreRetryTimer) {
+                clearTimeout(mapLibreRetryTimer);
+                mapLibreRetryTimer = null;
+            }
+            if (mapLibre && mapLibreMode !== 'online') {
+                probeMapLibreOnline().then((ok) => {
+                    if (ok && mapLibre && mapLibreMode !== 'online') applyMapLibreConnectivity(true, { force: true });
+                });
+            }
+        });
 
         // ------------------------------------------------------------------
         // Определение километра: Overpass API (OpenStreetMap)
@@ -3374,6 +4347,9 @@
 
         function resultSourceNote(result) {
             if (result && result.source === 'local') {
+                if (result.type === 'chainage') {
+                    return getContent('map.km.sources.localChainage', '');
+                }
                 return result.derived
                     ? getContent('map.km.sources.localDerived', '')
                     : getContent('map.km.sources.local', '');
@@ -3407,6 +4383,32 @@
                     meta: fmt(templates.interpMeta || '', {
                         kmA: result.kmA,
                         kmB: result.kmB,
+                        dist: formatDistance(result.dist),
+                        label,
+                        typeNote,
+                        err: errText,
+                        gpsNote,
+                        sourceNote
+                    })
+                };
+            }
+            if (result.type === 'chainage') {
+                const kmText = result.km.toFixed(1).replace('.', ',');
+                const baseErr = result.confidence === 'geometry_heuristic' ? 2.0
+                    : (result.confidence === 'calibrated' ? 0.7 : 0.9);
+                const errRaw = Math.max(0, acc) / 1000 + baseErr;
+                const errKm = Math.max(0.1, Math.ceil(errRaw * 10) / 10);
+                const errText = errKm.toFixed(1).replace('.', ',');
+                const label = roadLabel || (result.ref ? fmt(roadFmt.ref || '', { ref: result.ref }) : (roadFmt.roadFallback || ''));
+                const origin = result.origin || (kmc.chainageOriginFallback || '');
+                const destination = result.destination || (kmc.chainageDestFallback || '');
+                return {
+                    uiKind: poor ? 'warn' : 'ok',
+                    status: fmt(templates.chainageStatus || '', { km: kmText, label }),
+                    meta: fmt(templates.chainageMeta || '', {
+                        km: kmText,
+                        origin,
+                        destination,
                         dist: formatDistance(result.dist),
                         label,
                         typeNote,
@@ -3633,7 +4635,9 @@
         }
 
         function resultNeedsRoad(result) {
-            return !!result && (!result.ref || (!result.roadName && result.type !== 'interp'));
+            if (!result) return false;
+            if (result.type === 'chainage') return !result.ref && !result.roadName;
+            return !result.ref || (!result.roadName && result.type !== 'interp');
         }
 
         function applyRoadToResult(result, road) {
@@ -3705,7 +4709,60 @@
                     major: /^(motorway|trunk|primary|secondary|tertiary|unclassified|road)$/.test(highway)
                 });
             }
-            return { meta: raw.meta || {}, milestones, roads };
+            const routes = [];
+            if (Array.isArray(raw.routes)) {
+                for (const r of raw.routes) {
+                    if (!r || typeof r !== 'object' || !Array.isArray(r.parts)) continue;
+                    const parts = [];
+                    for (const p of r.parts) {
+                        const flat = p && p.pts;
+                        if (!Array.isArray(flat) || flat.length < 4 || flat.length % 2 !== 0) continue;
+                        let valid = true;
+                        let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+                        for (let i = 0; i < flat.length; i += 2) {
+                            const la = Number(flat[i]), lo = Number(flat[i + 1]);
+                            if (!Number.isFinite(la) || !Number.isFinite(lo)) { valid = false; break; }
+                            if (la < minLat) minLat = la;
+                            if (la > maxLat) maxLat = la;
+                            if (lo < minLon) minLon = lo;
+                            if (lo > maxLon) maxLon = lo;
+                        }
+                        if (!valid) continue;
+                        const count = flat.length / 2;
+                        const cumM = new Float64Array(count);
+                        let totalM = 0;
+                        for (let i = 1; i < count; i++) {
+                            totalM += haversineMeters(flat[(i - 1) * 2], flat[(i - 1) * 2 + 1], flat[i * 2], flat[i * 2 + 1]);
+                            cumM[i] = totalM;
+                        }
+                        if (!(totalM > 0)) continue;
+                        const kmStart = Number(p.km_start);
+                        const kmEnd = Number(p.km_end);
+                        parts.push({
+                            flat,
+                            cumM,
+                            totalM,
+                            kmStart: Number.isFinite(kmStart) ? kmStart : 0,
+                            kmEnd: Number.isFinite(kmEnd) ? kmEnd : (Number.isFinite(kmStart) ? kmStart : 0),
+                            minLat, maxLat, minLon, maxLon
+                        });
+                    }
+                    if (!parts.length) continue;
+                    routes.push({
+                        id: r.id || '',
+                        ref: r.ref || '',
+                        name: r.name || '',
+                        origin: r.origin || '',
+                        destination: r.destination || '',
+                        originReason: r.origin_reason || '',
+                        source: r.source || '',
+                        confidence: r.confidence || 'geometry',
+                        lengthKm: Number(r.length_km) || 0,
+                        parts
+                    });
+                }
+            }
+            return { meta: raw.meta || {}, milestones, roads, routes };
         }
 
         function loadRoadDb() {
@@ -3769,6 +4826,67 @@
             return best;
         }
 
+        // Проекция точки на км-трассу (parts из road_offline.json routes).
+        // Возвращает км по трассе (от её начала, км 0) и расстояние до оси.
+        function lookupChainageKm(db, lat, lon, acc) {
+            if (!db || !Array.isArray(db.routes) || !db.routes.length) return null;
+            const accuracy = Number.isFinite(acc) ? acc : 20;
+            const tol = Math.max(120, Math.min(350, accuracy * 1.5 + 30));
+            const cosLat = Math.max(0.1, Math.cos((lat * Math.PI) / 180));
+            const marginLat = tol / 110540 + 0.001;
+            const marginLon = tol / (111320 * cosLat) + 0.001;
+            const kx = 111320 * cosLat;
+            const ky = 110540;
+            let best = null;
+            for (const route of db.routes) {
+                const penalty = route.confidence === 'geometry_heuristic' ? 80 : 0;
+                for (const part of route.parts) {
+                    if (lat < part.minLat - marginLat || lat > part.maxLat + marginLat ||
+                        lon < part.minLon - marginLon || lon > part.maxLon + marginLon) continue;
+                    const flat = part.flat;
+                    let px = null, py = null;
+                    for (let i = 0; i + 1 < flat.length; i += 2) {
+                        const x = (flat[i + 1] - lon) * kx;
+                        const y = (flat[i] - lat) * ky;
+                        if (px !== null) {
+                            const dx = x - px, dy = y - py;
+                            const len2 = dx * dx + dy * dy;
+                            let t = len2 > 1e-9 ? -(px * dx + py * dy) / len2 : 0;
+                            t = Math.max(0, Math.min(1, t));
+                            const dist = Math.hypot(px + t * dx, py + t * dy);
+                            if (dist <= tol) {
+                                const segIndex = (i / 2) - 1;
+                                const cum = part.cumM[segIndex] + t * (part.cumM[segIndex + 1] - part.cumM[segIndex]);
+                                const frac = part.totalM > 0 ? cum / part.totalM : 0;
+                                const km = part.kmStart + (part.kmEnd - part.kmStart) * frac;
+                                const score = dist + penalty;
+                                if (!best || score < best.score) {
+                                    best = { score, dist, km, route };
+                                }
+                            }
+                        }
+                        px = x;
+                        py = y;
+                    }
+                }
+            }
+            if (!best) return null;
+            return {
+                type: 'chainage',
+                km: best.km,
+                ref: best.route.ref,
+                roadRef: best.route.ref,
+                roadName: best.route.name,
+                origin: best.route.origin,
+                destination: best.route.destination,
+                confidence: best.route.confidence,
+                routeSource: best.route.source,
+                routeLengthKm: best.route.lengthKm,
+                dist: best.dist,
+                source: 'local'
+            };
+        }
+
         // Поиск км/а/д по локальной базе (без сети). null — совпадений нет.
         function lookupLocalKm(db, lat, lon, acc) {
             if (!db) return null;
@@ -3786,14 +4904,34 @@
                     derived: !!m.derived
                 });
             }
-            const result = resolveKmResultFromMilestones(lat, lon, acc, milestones);
-            if (result) {
-                if (resultNeedsRoad(result)) {
+            const resolved = resolveKmResultFromMilestones(lat, lon, acc, milestones);
+            // 1. Реальный км-столб OSM рядом — самый точный источник.
+            if (resolved && resolved.type === 'milestone' && !resolved.derived) {
+                if (resultNeedsRoad(resolved)) {
                     const road = findNearestLocalRoad(db, lat, lon);
-                    if (road) applyRoadToResult(result, road);
+                    if (road) applyRoadToResult(resolved, road);
                 }
-                result.source = 'local';
-                return result;
+                resolved.source = 'local';
+                return resolved;
+            }
+            // 2. Расчёт по км-трассе (routes): работает на всех дорогах базы,
+            //    даже если реальных км-столбов рядом нет.
+            const chain = lookupChainageKm(db, lat, lon, acc);
+            if (chain) {
+                if (resultNeedsRoad(chain)) {
+                    const road = findNearestLocalRoad(db, lat, lon);
+                    if (road) applyRoadToResult(chain, road);
+                }
+                return chain;
+            }
+            // 3. Старая логика по км-якорям/интерполяции (совместимость).
+            if (resolved) {
+                if (resultNeedsRoad(resolved)) {
+                    const road = findNearestLocalRoad(db, lat, lon);
+                    if (road) applyRoadToResult(resolved, road);
+                }
+                resolved.source = 'local';
+                return resolved;
             }
             const road = findNearestLocalRoad(db, lat, lon);
             if (road) {
@@ -5482,7 +6620,27 @@
         };
 
         // Регистрация service worker (только в безопасном контексте: Capacitor/localhost/https)
-        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+        // В нативном приложении (Capacitor) все ассеты уже лежат в APK/IPA и
+        // отдаются локальным сервером даже без сети. Service worker там только
+        // мешает офлайну (его fetch к localhost не перехватывается WebView при
+        // отсутствии сети) — поэтому в native его не регистрируем и чистим старый.
+        const isNativeCapacitorApp = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+        if (isNativeCapacitorApp) {
+            try {
+                if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistrations === 'function') {
+                    navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(reg => reg.unregister())).catch(() => {});
+                }
+            } catch (err) { /* ignore */ }
+            try {
+                if (typeof caches !== 'undefined' && typeof caches.keys === 'function') {
+                    caches.keys().then(keys => keys.forEach(key => {
+                        if (String(key).startsWith('gai-coap-') || String(key).startsWith('gai-map-tiles-')) caches.delete(key);
+                    })).catch(() => {});
+                }
+            } catch (err) { /* ignore */ }
+        }
+        // регистрация service worker (только для web/PWA в безопасном контексте)
+        if (!isNativeCapacitorApp && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
             let swHasController = !!navigator.serviceWorker.controller;
             const registerSw = () => {
                 navigator.serviceWorker.register('./sw.js').then(reg => {

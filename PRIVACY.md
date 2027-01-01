@@ -25,11 +25,11 @@
 
 Актуальная версия политики всегда доступна в репозитории проекта (`PRIVACY.md`). При существенных изменениях обработки данных мы обновим этот документ и укажем дату обновления.
 
-Дата последнего обновления: 31.12.2026.
+Дата последнего обновления: 01.01.2027.
 
 ## Сторонние ресурсы
 
-- Картографические данные и тайлы: © OpenStreetMap contributors (ODbL 1.0); стиль и локальные тайлы — OpenFreeMap Bright (https://openfreemap.org); недостающие детальные тайлы вне офлайн-зон загружаются с OpenStreetMap.de (OSM Carto, https://tile.openstreetmap.de) и перекрашиваются на устройстве в ту же Google-подобную палитру; палитра приближена к Google Maps, тайлы Google Maps не используются; уточнение через Overpass API.
+- Картографические данные и тайлы: © OpenStreetMap contributors (ODbL 1.0); стиль и локальные тайлы — OpenFreeMap Bright (https://openfreemap.org); детальные тайлы области при наличии интернета загружаются из папки `map-region/` репозитория Gai-Helper на GitHub (raw.githubusercontent.com, запасной CDN jsDelivr) и кэшируются на устройстве; недостающие тайлы вне офлайн-зон загружаются с OpenStreetMap.de (OSM Carto) и OpenStreetMap Standard (tile.openstreetmap.org) с перекраской на устройстве в ту же Google-подобную палитру, а при недоступности — с CARTO Voyager (basemaps.cartocdn.com, без перекраски); при онлайн-карте в браузере — векторные тайлы OpenFreeMap; палитра приближена к Google Maps, тайлы Google Maps не используются; уточнение через Overpass API. При загрузке тайлов/манифеста, как и при любом сетевом запросе, стороннему сервису виден IP-адрес устройства.
 - Проверка полиса: официальный сервис НСИС (`nsis.ru`).
 - Стили и шрифты (Tailwind CSS, MIT; Font Awesome Free, иконки CC BY 4.0 / шрифты SIL OFL 1.1 / код MIT) поставляются локально в составе приложения (`www/assets/vendor/`), без обращения к CDN; интерфейс и офлайн-карта работают без сети. Тексты лицензий — в `www/assets/vendor/*/LICENSE.txt`.
 

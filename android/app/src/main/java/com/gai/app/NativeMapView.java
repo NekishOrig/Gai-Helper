@@ -11,6 +11,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Outline;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
@@ -74,6 +75,16 @@ public class NativeMapView extends View {
         final HashMap<Integer, TileRange> ranges = new HashMap<>();
     }
 
+    private static class RemoteSource {
+        final String urlTemplate;
+        final boolean restyle;
+
+        RemoteSource(String urlTemplate, boolean restyle) {
+            this.urlTemplate = urlTemplate;
+            this.restyle = restyle;
+        }
+    }
+
     private static final float BUTTON_SIZE = 36f;
     private static final float BUTTON_GAP = 4f;
     private static final float EDGE = 8f;
@@ -97,8 +108,18 @@ public class NativeMapView extends View {
     private final HashMap<Integer, int[]> levelBounds = new HashMap<>();
     private boolean remoteTilesEnabled = false;
     private String remoteTileUrlTemplate = "";
+    private final List<RemoteSource> remoteSources = new ArrayList<>();
     private int remoteMinZoom = 11;
     private int remoteMaxZoom = 17;
+    // Пакет детальных тайлов региона из map-region/ на GitHub (manifest.json + tiles)
+    private String regionManifestUrl = "";
+    private String regionManifestFallbackUrl = "";
+    private volatile boolean regionLoaded = false;
+    private volatile String regionTileTemplate = "";
+    private volatile int regionMinZoom = 11;
+    private volatile int regionMaxZoom = 17;
+    private volatile HashMap<Integer, TileRange> regionRanges = new HashMap<>();
+    private volatile long regionManifestRetryAt = 0L;
     private final HashMap<String, Long> remoteRetryAfter = new HashMap<>();
     private File remoteTileDir = null;
     // Ограничение дискового кэша удалённых тайлов: как в SW (6000 файлов), плюс лимит по объёму.
@@ -139,6 +160,14 @@ public class NativeMapView extends View {
     private volatile float viewportW = 0f; // CSS px
     private volatile float viewportH = 0f;
     private boolean roundCorners = true;
+    // Какие углы обрезанного view совпадают с углами HTML-рамки #mapWrap:
+    // только их скругляем, чтобы при прокрутке карта не вылезала за рамку.
+    private boolean cornerTopLeft = true;
+    private boolean cornerTopRight = true;
+    private boolean cornerBottomRight = true;
+    private boolean cornerBottomLeft = true;
+    private final Path outlinePath = new Path();
+    private final RectF outlineRect = new RectF();
 
     // ---- UI-состояние ----
     private double markerLat = Double.NaN;
@@ -178,6 +207,7 @@ public class NativeMapView extends View {
     private boolean flingActive = false;
     private int flingLastX = 0;
     private int flingLastY = 0;
+    private long lastPrefetchAt = 0L;
     private int activeButton = -1;
     private float activeButtonDownX = 0f;
     private float activeButtonDownY = 0f;
@@ -215,11 +245,20 @@ public class NativeMapView extends View {
                 int w = view.getWidth();
                 int h = view.getHeight();
                 if (w <= 0 || h <= 0) return;
-                if (roundCorners) {
-                    outline.setRoundRect(0, 0, w, h, 12f * density);
-                } else {
+                if (!cornerTopLeft && !cornerTopRight && !cornerBottomRight && !cornerBottomLeft) {
                     outline.setRect(0, 0, w, h);
+                    return;
                 }
+                float r = Math.min(12f * density, Math.min(w, h) / 2f);
+                float tl = cornerTopLeft ? r : 0f;
+                float tr = cornerTopRight ? r : 0f;
+                float br = cornerBottomRight ? r : 0f;
+                float bl = cornerBottomLeft ? r : 0f;
+                outlineRect.set(0f, 0f, w, h);
+                outlinePath.reset();
+                float[] radii = {tl, tl, tr, tr, br, br, bl, bl};
+                outlinePath.addRoundRect(outlineRect, radii, Path.Direction.CW);
+                outline.setConvexPath(outlinePath);
             }
         });
         setContentDescription("Карта: Сургут и район +250 км");
@@ -308,8 +347,17 @@ public class NativeMapView extends View {
         levelBounds.clear();
         remoteTilesEnabled = false;
         remoteTileUrlTemplate = "";
+        remoteSources.clear();
         remoteMinZoom = 11;
         remoteMaxZoom = 17;
+        regionManifestUrl = "";
+        regionManifestFallbackUrl = "";
+        regionLoaded = false;
+        regionTileTemplate = "";
+        regionMinZoom = 11;
+        regionMaxZoom = 17;
+        regionRanges = new HashMap<>();
+        regionManifestRetryAt = 0L;
         remoteRetryAfter.clear();
         failedTileRetryAfter.clear();
         if (tiles != null) {
@@ -319,12 +367,45 @@ public class NativeMapView extends View {
             tileSize = Math.max(64, tiles.optInt("tile_size_px", 256));
             JSONObject remote = tiles.optJSONObject("remote");
             if (remote != null && remote.optBoolean("enabled", true)) {
-                String remoteUrl = remote.optString("url", "");
-                if (remoteUrl != null && !remoteUrl.isEmpty()) {
+                JSONArray remoteUrls = remote.optJSONArray("urls");
+                if (remoteUrls != null) {
+                    for (int i = 0; i < remoteUrls.length(); i++) {
+                        Object item = remoteUrls.opt(i);
+                        if (item instanceof String) {
+                            String u = ((String) item).trim();
+                            if (!u.isEmpty()) remoteSources.add(new RemoteSource(u, true));
+                        } else if (item instanceof JSONObject) {
+                            JSONObject obj = (JSONObject) item;
+                            String u = obj.optString("url", "").trim();
+                            boolean restyle = obj.optBoolean("restyle", true)
+                                    && obj.optBoolean("restyled_on_device", true);
+                            if (!u.isEmpty()) remoteSources.add(new RemoteSource(u, restyle));
+                        }
+                    }
+                }
+                if (remoteSources.isEmpty()) {
+                    String remoteUrl = remote.optString("url", "").trim();
+                    if (!remoteUrl.isEmpty()) {
+                        remoteSources.add(new RemoteSource(remoteUrl, remote.optBoolean("restyled_on_device", true)));
+                    }
+                }
+                if (!remoteSources.isEmpty()) {
                     remoteTilesEnabled = true;
-                    remoteTileUrlTemplate = remoteUrl;
+                    remoteTileUrlTemplate = remoteSources.get(0).urlTemplate;
                     remoteMinZoom = Math.max(minZoom, remote.optInt("min_zoom", 11));
                     remoteMaxZoom = Math.min(maxZoom, Math.max(remoteMinZoom, remote.optInt("max_zoom", maxZoom)));
+                }
+            }
+            JSONObject regionRemote = tiles.optJSONObject("remote_region");
+            if (regionRemote != null && regionRemote.optBoolean("enabled", true)) {
+                String manifest = regionRemote.optString("manifest_url", "");
+                if (manifest != null && !manifest.isEmpty()) {
+                    regionManifestUrl = manifest;
+                    JSONArray fb = regionRemote.optJSONArray("fallback_manifest_urls");
+                    if (fb != null && fb.length() > 0) {
+                        regionManifestFallbackUrl = fb.optString(0, "");
+                    }
+                    loadRegionManifestAsync();
                 }
             }
             JSONArray sets = tiles.optJSONArray("offline_sets");
@@ -372,6 +453,104 @@ public class NativeMapView extends View {
         zoom = clampZoom(zoom);
         clampCurrentCenter();
         invalidate();
+    }
+
+    private static String resolveRelativeUrl(String baseUrl, String relative) {
+        try {
+            return new URL(new URL(baseUrl), relative).toString();
+        } catch (Exception e) {
+            return relative;
+        }
+    }
+
+    private JSONObject fetchRegionManifestJson(String urlStr) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(urlStr);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setConnectTimeout(5000);
+            conn.setReadTimeout(6000);
+            conn.setInstanceFollowRedirects(true);
+            conn.setRequestProperty("User-Agent", "GaiHelper/1.0 (Android; map-region manifest)");
+            conn.setRequestProperty("Accept", "application/json");
+            if (conn.getResponseCode() != 200) return null;
+            try (InputStream in = conn.getInputStream()) {
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n;
+                int total = 0;
+                while ((n = in.read(buf)) > 0) {
+                    total += n;
+                    if (total > 1024 * 1024) return null;
+                    bos.write(buf, 0, n);
+                }
+                return new JSONObject(new String(bos.toByteArray(), java.nio.charset.StandardCharsets.UTF_8));
+            }
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private void loadRegionManifestAsync() {
+        final String primary = regionManifestUrl;
+        final String fallback = regionManifestFallbackUrl;
+        if (primary == null || primary.isEmpty()) return;
+        remoteExecutor.execute(() -> {
+            if (destroyed) return;
+            String used = primary;
+            JSONObject manifest = fetchRegionManifestJson(primary);
+            if (manifest == null && fallback != null && !fallback.isEmpty()) {
+                used = fallback;
+                manifest = fetchRegionManifestJson(fallback);
+            }
+            if (manifest == null || destroyed) {
+                regionManifestRetryAt = System.currentTimeMillis() + 60000L;
+                return;
+            }
+            try {
+                JSONArray tilesArr = manifest.optJSONArray("tiles");
+                String tmpl = (tilesArr != null && tilesArr.length() > 0) ? tilesArr.optString(0, "") : manifest.optString("tile", "");
+                if (tmpl == null || tmpl.isEmpty()) return;
+                JSONObject rangesObj = manifest.optJSONObject("ranges");
+                if (rangesObj == null) return;
+                HashMap<Integer, TileRange> ranges = new HashMap<>();
+                int minZ = 99, maxZ = 0;
+                Iterator<String> keys = rangesObj.keys();
+                while (keys.hasNext()) {
+                    String key = keys.next();
+                    JSONObject range = rangesObj.optJSONObject(key);
+                    if (range == null) continue;
+                    try {
+                        int z = Integer.parseInt(key);
+                        TileRange tr = new TileRange();
+                        tr.xMin = range.optInt("xMin");
+                        tr.xMax = range.optInt("xMax");
+                        tr.yMin = range.optInt("yMin");
+                        tr.yMax = range.optInt("yMax");
+                        if (tr.xMax >= tr.xMin && tr.yMax >= tr.yMin) {
+                            ranges.put(z, tr);
+                            if (z < minZ) minZ = z;
+                            if (z > maxZ) maxZ = z;
+                        }
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+                if (ranges.isEmpty()) return;
+                int declaredMin = manifest.optInt("min_zoom", minZ);
+                int declaredMax = manifest.optInt("max_zoom", maxZ);
+                regionTileTemplate = resolveRelativeUrl(used, tmpl);
+                regionMinZoom = Math.max(minZoom, declaredMin);
+                regionMaxZoom = Math.min(maxZoom, Math.max(regionMinZoom, declaredMax));
+                regionRanges = ranges;
+                regionLoaded = true;
+                mainHandler.post(() -> {
+                    if (!destroyed) invalidate();
+                });
+            } catch (Exception ignored) {
+            }
+        });
     }
 
     private String toAssetPath(String raw) {
@@ -524,6 +703,20 @@ public class NativeMapView extends View {
 
     public float getZoom() {
         return zoom;
+    }
+
+    public void setCornerFrame(boolean topFrame, boolean rightFrame, boolean bottomFrame, boolean leftFrame) {
+        boolean tl = topFrame && leftFrame;
+        boolean tr = topFrame && rightFrame;
+        boolean br = bottomFrame && rightFrame;
+        boolean bl = bottomFrame && leftFrame;
+        if (tl != cornerTopLeft || tr != cornerTopRight || br != cornerBottomRight || bl != cornerBottomLeft) {
+            cornerTopLeft = tl;
+            cornerTopRight = tr;
+            cornerBottomRight = br;
+            cornerBottomLeft = bl;
+            invalidateOutline();
+        }
     }
 
     public void setViewport(float offX, float offY, float vpW, float vpH, boolean round) {
@@ -954,7 +1147,9 @@ public class NativeMapView extends View {
 
     private int currentTargetLevel() {
         if (zoom < 10.5f) return 10;
-        return Math.min(maxZoom, Math.max(11, Math.round(zoom)));
+        // Округляем вверх: при дробном зуме тайл чуть уменьшается, но остаётся
+        // резким (как у Google/2ГИС), а не растягивается в «мыло».
+        return Math.min(maxZoom, Math.max(11, (int) Math.ceil(zoom - 0.0001f)));
     }
 
     /**
@@ -965,7 +1160,7 @@ public class NativeMapView extends View {
      * запросы бесконечно отменяются/перезапрашиваются и загрузка "зависает".
      */
     private boolean isRemoteStillWanted(int level, int x, int y) {
-        if (!isRemoteEligible(level, x, y)) return false;
+        if (!isAnyRemoteEligible(level, x, y)) return false;
         int target = currentTargetLevel();
         if (Math.abs(level - target) > 2) return false;
         float vw = viewportW, vh = viewportH;
@@ -988,6 +1183,27 @@ public class NativeMapView extends View {
         return x >= 0 && y >= 0 && x < n && y < n;
     }
 
+    private boolean isRegionEligible(int level, int x, int y) {
+        if (!regionLoaded) return false;
+        if (level < regionMinZoom || level > regionMaxZoom) return false;
+        int n = 1 << level;
+        if (x < 0 || y < 0 || x >= n || y >= n) return false;
+        TileRange tr = regionRanges.get(level);
+        return tr != null && x >= tr.xMin && x <= tr.xMax && y >= tr.yMin && y <= tr.yMax;
+    }
+
+    private boolean isAnyRemoteEligible(int level, int x, int y) {
+        return isRegionEligible(level, x, y) || isRemoteEligible(level, x, y);
+    }
+
+    private String regionTileUrl(int level, int x, int y) {
+        String tmpl = regionTileTemplate;
+        if (tmpl == null || tmpl.isEmpty()) return "";
+        return tmpl.replace("{z}", String.valueOf(level))
+                .replace("{x}", String.valueOf(x))
+                .replace("{y}", String.valueOf(y));
+    }
+
     private String remoteTileKey(int level, int x, int y) {
         return "remote:" + level + "/" + x + "/" + y;
     }
@@ -995,7 +1211,7 @@ public class NativeMapView extends View {
     private File remoteTileFile(int level, int x, int y) {
         File base = remoteTileDir;
         if (base == null) {
-            base = new File(getContext().getFilesDir(), "map-tiles-v3");
+            base = new File(getContext().getFilesDir(), "map-tiles-v4");
             remoteTileDir = base;
         }
         return new File(new File(new File(base, String.valueOf(level)), String.valueOf(x)), y + ".png");
@@ -1072,7 +1288,7 @@ public class NativeMapView extends View {
     }
 
     private boolean hasRequestableRemote(int level, int x, int y) {
-        if (!isRemoteEligible(level, x, y)) return false;
+        if (!isAnyRemoteEligible(level, x, y)) return false;
         Long retryAfter = remoteRetryAfter.get(remoteTileKey(level, x, y));
         return retryAfter == null || System.currentTimeMillis() >= retryAfter;
     }
@@ -1092,10 +1308,12 @@ public class NativeMapView extends View {
 
     private void requestRemoteTile(final int level, final int x, final int y) {
         final String key = remoteTileKey(level, x, y);
-        if (pendingTiles.contains(key) || !isRemoteEligible(level, x, y)) return;
+        if (pendingTiles.contains(key) || !isAnyRemoteEligible(level, x, y)) return;
         if (!hasRequestableRemote(level, x, y)) return;
         pendingTiles.add(key);
         final File file = remoteTileFile(level, x, y);
+        final boolean regionEligible = isRegionEligible(level, x, y);
+        final List<RemoteSource> legacySources = new ArrayList<>(remoteSources);
         remoteExecutor.execute(() -> {
             Bitmap bmp = null;
             boolean skipped = false;
@@ -1112,13 +1330,35 @@ public class NativeMapView extends View {
                 if (!isRemoteStillWanted(level, x, y)) {
                     skipped = true;
                 } else {
-                    byte[] data = downloadRemoteTile(level, x, y);
+                    byte[] data = null;
+                    boolean needRestyle = true;
+                    if (regionEligible) {
+                        String ru = regionTileUrl(level, x, y);
+                        if (!ru.isEmpty()) {
+                            data = downloadTileUrl(ru);
+                            if (data != null && data.length > 0) needRestyle = false;
+                        }
+                    }
+                    if (data == null) {
+                        for (RemoteSource src : legacySources) {
+                            String u = src.urlTemplate
+                                    .replace("{z}", String.valueOf(level))
+                                    .replace("{x}", String.valueOf(x))
+                                    .replace("{y}", String.valueOf(y));
+                            byte[] d = downloadTileUrl(u);
+                            if (d != null && d.length > 0) {
+                                data = d;
+                                needRestyle = src.restyle;
+                                break;
+                            }
+                        }
+                    }
                     if (data != null && data.length > 0) {
                         Bitmap raw = BitmapFactory.decodeByteArray(data, 0, data.length);
                         if (raw != null) {
-                            // Сразу приводим цветовую схему OSM Carto к Google-подобной
-                            // палитре и сохраняем в кэш уже тонированный PNG.
-                            Bitmap styled = restyleRemoteTile(raw);
+                            // Тайлы map-region уже в Google-подобной палитре — не перекрашиваем.
+                            // OSM Carto (tile.openstreetmap.de) перекрашиваем на устройстве.
+                            Bitmap styled = needRestyle ? restyleRemoteTile(raw) : raw;
                             if (styled != null && styled != raw) raw.recycle();
                             bmp = styled != null ? styled : raw;
                             try {
@@ -1205,24 +1445,20 @@ public class NativeMapView extends View {
         }
     }
 
-    private byte[] downloadRemoteTile(int level, int x, int y) {
-        if (!remoteTilesEnabled || remoteTileUrlTemplate.isEmpty()) return null;
+    private byte[] downloadTileUrl(String urlStr) {
+        if (urlStr == null || urlStr.isEmpty()) return null;
         // Проверку сети намеренно не делаем: ConnectivityManager/navigator.onLine
         // часто ошибочно сообщают «нет сети» (VPN, Private DNS, captive portal),
         // а реальная попытка запроса с таймаутами надёжнее. Ошибка просто вернёт null.
         HttpURLConnection conn = null;
         try {
-            String urlStr = remoteTileUrlTemplate
-                    .replace("{z}", String.valueOf(level))
-                    .replace("{x}", String.valueOf(x))
-                    .replace("{y}", String.valueOf(y));
             URL url = new URL(urlStr);
             conn = (HttpURLConnection) url.openConnection();
             conn.setConnectTimeout(6000);
             conn.setReadTimeout(8000);
             conn.setInstanceFollowRedirects(true);
             conn.setRequestProperty("User-Agent", "GaiHelper/1.0 (Android; offline map tile cache)");
-            conn.setRequestProperty("Accept", "image/png,image/*;q=0.8,*/*;q=0.5");
+            conn.setRequestProperty("Accept", "image/webp,image/png,image/*;q=0.8,*/*;q=0.5");
             if (conn.getResponseCode() != 200) return null;
             // OSM tile policy blocks return HTTP 200 + image/png with x-blocked header.
             String blocked = conn.getHeaderField("x-blocked");
@@ -1246,6 +1482,15 @@ public class NativeMapView extends View {
         } finally {
             if (conn != null) conn.disconnect();
         }
+    }
+
+    private byte[] downloadRemoteTile(int level, int x, int y) {
+        if (!remoteTilesEnabled || remoteTileUrlTemplate.isEmpty()) return null;
+        String urlStr = remoteTileUrlTemplate
+                .replace("{z}", String.valueOf(level))
+                .replace("{x}", String.valueOf(x))
+                .replace("{y}", String.valueOf(y));
+        return downloadTileUrl(urlStr);
     }
 
     /**
@@ -1280,7 +1525,7 @@ public class NativeMapView extends View {
                     String key = tileKey(level, ax, ay);
                     boolean bundledDefined = tilePaths.containsKey(key) || hdTilePaths.containsKey(key);
                     boolean bundled = bundledDefined && !isBundledUnavailable(level, ax, ay);
-                    boolean remote = !bundled && isRemoteEligible(level, ax, ay);
+                    boolean remote = !bundled && isAnyRemoteEligible(level, ax, ay);
                     if (!bundled && !remote) continue;
                     if (bundled) {
                         if (!bundledSlotUsed) {
@@ -1320,6 +1565,32 @@ public class NativeMapView extends View {
                 float top = (float) ((y * (double) tileSize - cy) * scale + viewportH / 2.0);
                 tileDst.set(left, top, left + tileCss, top + tileCss);
                 canvas.drawBitmap(bmp, tileSrc, tileDst, tilePaint);
+            }
+        }
+        prefetchAround(targetLevel, minX, maxX, minY, maxY);
+    }
+
+    /** Заранее подгружает кольцо тайлов вокруг видимой области (плавный пан/зум). */
+    private void prefetchAround(int targetLevel, int minX, int maxX, int minY, int maxY) {
+        long now = System.currentTimeMillis();
+        if (now - lastPrefetchAt < 450L) return;
+        lastPrefetchAt = now;
+        int n = 1 << targetLevel;
+        int x0 = Math.max(0, minX - 1);
+        int x1 = Math.min(n - 1, maxX + 1);
+        int y0 = Math.max(0, minY - 1);
+        int y1 = Math.min(n - 1, maxY + 1);
+        for (int x = x0; x <= x1; x++) {
+            for (int y = y0; y <= y1; y++) {
+                if (x >= minX && x <= maxX && y >= minY && y <= maxY) continue;
+                try {
+                    if (hasRequestableTile(targetLevel, x, y)) {
+                        resolveTileBitmap(targetLevel, x, y);
+                    } else if (isAnyRemoteEligible(targetLevel, x, y)) {
+                        resolveRemoteBitmap(targetLevel, x, y);
+                    }
+                } catch (Exception ignored) {
+                }
             }
         }
     }

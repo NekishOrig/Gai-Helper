@@ -576,6 +576,69 @@ function validateRoadOffline() {
     });
   }
 
+  let routeParts = 0;
+  let routePoints = 0;
+  if (data.routes !== undefined) {
+    if (!Array.isArray(data.routes)) {
+      fail(file, 'routes должен быть массивом');
+    } else {
+      const validConfidence = new Set([
+        'calibrated', 'official_length', 'name_km_range', 'geometry', 'geometry_heuristic'
+      ]);
+      data.routes.forEach((route, i) => {
+        const ctx = `routes[${i}]`;
+        if (!isObject(route)) {
+          fail(file, `${ctx}: ожидается объект`);
+          return;
+        }
+        if (!isNonEmptyString(route.id)) fail(file, `${ctx}.id должен быть непустой строкой`);
+        if (route.ref !== undefined && typeof route.ref !== 'string') fail(file, `${ctx}.ref должен быть строкой`);
+        if (route.name !== undefined && typeof route.name !== 'string') fail(file, `${ctx}.name должен быть строкой`);
+        if (route.origin !== undefined && typeof route.origin !== 'string') fail(file, `${ctx}.origin должен быть строкой`);
+        if (route.destination !== undefined && typeof route.destination !== 'string') fail(file, `${ctx}.destination должен быть строкой`);
+        if (!isFiniteNumber(route.length_km) || route.length_km <= 0) {
+          fail(file, `${ctx}.length_km должен быть положительным числом`);
+        }
+        if (route.confidence !== undefined && !validConfidence.has(route.confidence)) {
+          fail(file, `${ctx}.confidence=${JSON.stringify(route.confidence)} неизвестен`);
+        }
+        if (!Array.isArray(route.parts) || !route.parts.length) {
+          fail(file, `${ctx}.parts должен быть непустым массивом`);
+          return;
+        }
+        route.parts.forEach((part, j) => {
+          const pctx = `${ctx}.parts[${j}]`;
+          if (!isObject(part)) {
+            fail(file, `${pctx}: ожидается объект`);
+            return;
+          }
+          if (!isFiniteNumber(part.km_start) || !isFiniteNumber(part.km_end)) {
+            fail(file, `${pctx}: km_start/km_end должны быть числами`);
+          } else if (part.km_end < part.km_start - 0.001) {
+            fail(file, `${pctx}: km_end (${part.km_end}) меньше km_start (${part.km_start})`);
+          }
+          const pts = part.pts;
+          if (!Array.isArray(pts) || pts.length < 4 || pts.length % 2 !== 0) {
+            fail(file, `${pctx}.pts должен быть массивом пар [lat, lon, ...] чётной длины >= 4`);
+            return;
+          }
+          routeParts++;
+          routePoints += pts.length / 2;
+          for (let p = 0; p < pts.length; p += 2) {
+            const lat = pts[p];
+            const lon = pts[p + 1];
+            if (!isFiniteNumber(lat) || lat < -90 || lat > 90) {
+              fail(file, `${pctx}.pts[${p}] — некорректная широта ${JSON.stringify(lat)}`);
+            }
+            if (!isFiniteNumber(lon) || lon < -180 || lon > 180) {
+              fail(file, `${pctx}.pts[${p + 1}] — некорректная долгота ${JSON.stringify(lon)}`);
+            }
+          }
+        });
+      });
+    }
+  }
+
   if (isObject(data.meta) && isObject(data.meta.counts)) {
     const counts = data.meta.counts;
     if (Array.isArray(data.milestones) && counts.milestones !== undefined
@@ -589,6 +652,18 @@ function validateRoadOffline() {
     if (counts.road_points !== undefined && counts.road_points !== roadPoints) {
       fail(file, `meta.counts.road_points=${counts.road_points} не совпадает с фактическим ${roadPoints}`);
     }
+    if (Array.isArray(data.routes) && counts.routes !== undefined
+      && counts.routes !== data.routes.length) {
+      fail(file, `meta.counts.routes=${counts.routes} не совпадает с фактическим ${data.routes.length}`);
+    }
+    if (Array.isArray(data.routes) && counts.route_parts !== undefined
+      && counts.route_parts !== routeParts) {
+      fail(file, `meta.counts.route_parts=${counts.route_parts} не совпадает с фактическим ${routeParts}`);
+    }
+    if (Array.isArray(data.routes) && counts.route_points !== undefined
+      && counts.route_points !== routePoints) {
+      fail(file, `meta.counts.route_points=${counts.route_points} не совпадает с фактическим ${routePoints}`);
+    }
   }
 
   if (Array.isArray(data.milestones) || Array.isArray(data.roads)) {
@@ -596,7 +671,9 @@ function validateRoadOffline() {
       milestones: Array.isArray(data.milestones) ? data.milestones.length : 0,
       roads: Array.isArray(data.roads) ? data.roads.length : 0,
       roadPoints,
-      singlePointRoads
+      singlePointRoads,
+      routes: Array.isArray(data.routes) ? data.routes.length : 0,
+      routePoints
     };
   }
   return null;

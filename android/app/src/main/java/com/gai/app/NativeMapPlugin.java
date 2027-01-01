@@ -26,6 +26,7 @@ public class NativeMapPlugin extends Plugin implements NativeMapView.Listener {
 
     private NativeMapView mapView = null;
     private ViewGroup mapParent = null;
+    private WebView mapWebView = null;
     private float density = 1f;
     private boolean destroyed = false;
 
@@ -75,6 +76,7 @@ public class NativeMapPlugin extends Plugin implements NativeMapView.Listener {
                 view.setVisibility(View.GONE);
                 mapView = view;
                 mapParent = parent;
+                mapWebView = webView;
             } else {
                 JSONObject meta = data.optJSONObject("meta");
                 if (meta != null) mapView.configure(meta);
@@ -120,8 +122,21 @@ public class NativeMapPlugin extends Plugin implements NativeMapView.Listener {
                 return;
             }
 
-            int left = Math.round(x * density);
-            int top = Math.round(y * density);
+            // Координаты из JS заданы относительно окна WebView. Если WebView
+            // смещён внутри родителя (insets/edge-to-edge), добавляем это смещение,
+            // иначе карта уезжает относительно своей рамки #mapWrap.
+            int baseLeft = 0;
+            int baseTop = 0;
+            if (mapWebView != null) {
+                int[] parentLoc = new int[2];
+                int[] webLoc = new int[2];
+                mapParent.getLocationInWindow(parentLoc);
+                mapWebView.getLocationInWindow(webLoc);
+                baseLeft = webLoc[0] - parentLoc[0];
+                baseTop = webLoc[1] - parentLoc[1];
+            }
+            int left = baseLeft + Math.round(x * density);
+            int top = baseTop + Math.round(y * density);
             int width = Math.max(1, Math.round(w * density));
             int height = Math.max(1, Math.round(h * density));
             ViewGroup.LayoutParams existing = mapView.getLayoutParams();
@@ -143,8 +158,12 @@ public class NativeMapPlugin extends Plugin implements NativeMapView.Listener {
                 mapView.setLayoutParams(mlp);
             }
 
-            boolean round = Math.abs(offX) < 0.5f && Math.abs(offY) < 0.5f
-                    && Math.abs(w - vpW) < 0.6f && Math.abs(h - vpH) < 0.6f;
+            boolean topFrame = Math.abs(offY) < 0.6f;
+            boolean leftFrame = Math.abs(offX) < 0.6f;
+            boolean bottomFrame = Math.abs(offY + h - vpH) < 0.6f;
+            boolean rightFrame = Math.abs(offX + w - vpW) < 0.6f;
+            boolean round = topFrame && leftFrame && bottomFrame && rightFrame;
+            mapView.setCornerFrame(topFrame, rightFrame, bottomFrame, leftFrame);
             mapView.setViewport(offX, offY, vpW, vpH, round);
             if (mapView.getVisibility() != View.VISIBLE) {
                 mapView.setVisibility(View.VISIBLE);
@@ -240,6 +259,7 @@ public class NativeMapPlugin extends Plugin implements NativeMapView.Listener {
             mapView = null;
         }
         mapParent = null;
+        mapWebView = null;
         super.handleOnDestroy();
     }
 }

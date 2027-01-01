@@ -147,18 +147,59 @@
     ],
     "offline_tiles_total": 2245,
     "hd_tiles_total": 2245,
-    "note": "Базовые слои (обзор z8, регион z10, Сургут z11–z17) лежат локально в PNG и @2x WebP. Для остальных мест региона приложение подгружает недостающие детальные тайлы (z11–z17) из интернета при первом просмотре и сохраняет их в кэш для офлайн-использования.",
+    "note": "Базовые слои (обзор z8, регион z10, Сургут z11–z17) лежат локально в PNG и @2x WebP. Детальные тайлы области (z11+) подтягиваются из отдельной папки map-region/ на GitHub и кэшируются на устройстве; для недостающих мест также работает удалённый OSM-источник с перекраской. Всё скачанное остаётся офлайн.",
     "remote": {
       "enabled": true,
       "min_zoom": 11,
       "max_zoom": 17,
       "url": "https://tile.openstreetmap.de/{z}/{x}/{y}.png",
-      "source": "OpenStreetMap.de (OSM Carto) + Google-подобная палитра (перекраска на устройстве)",
-      "attribution": "© OpenStreetMap contributors (ODbL 1.0)",
+      "urls": [
+        {
+          "url": "https://tile.openstreetmap.de/{z}/{x}/{y}.png",
+          "restyle": true,
+          "name": "OpenStreetMap.de (OSM Carto)"
+        },
+        {
+          "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+          "restyle": true,
+          "name": "OpenStreetMap Standard"
+        },
+        {
+          "url": "https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
+          "restyle": false,
+          "name": "CARTO Voyager A"
+        },
+        {
+          "url": "https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
+          "restyle": false,
+          "name": "CARTO Voyager B"
+        },
+        {
+          "url": "https://c.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
+          "restyle": false,
+          "name": "CARTO Voyager C"
+        }
+      ],
+      "source": "OpenStreetMap.de (OSM Carto), OpenStreetMap Standard, CARTO Voyager (fallback) + Google-подобная палитра",
+      "attribution": "© OpenStreetMap contributors (ODbL 1.0); © CARTO (basemaps.cartocdn.com)",
       "cache": "persistent",
       "style": "googlelike",
       "restyled_on_device": true,
-      "note": "Используется только для недостающих детальных тайлов вне встроенных офлайн-зон. Тайлы OSM Carto (tile.openstreetmap.de) при получении перекрашиваются на устройстве (Android/iOS — Canvas/Bitmap, web — canvas) в Google-подобную палитру локальных тайлов OpenFreeMap Bright и кэшируются уже в тонированном виде: стиль единый на всех зумах. Ответы с заголовком x-blocked/не-image не принимаются."
+      "failover_timeout_ms": 6500,
+      "note": "Используется только для недостающих детальных тайлов вне встроенных офлайн-зон. Источники перебираются по очереди (OSM.de -> OSM.org -> CARTO Voyager); тайлы OSM Carto/Standard перекрашиваются на устройстве в Google-подобную палитру локальных тайлов OpenFreeMap Bright, готовый тайл кэшируется (web — Cache Storage, Android/iOS — диск). CARTO Voyager уже светлый и близок к Google-палитре, используется без перекраски. Ответы с заголовком x-blocked/не-image не принимаются."
+    },
+    "remote_region": {
+      "enabled": true,
+      "manifest_url": "https://raw.githubusercontent.com/NekishOrig/Gai-Helper/main/map-region/manifest.json",
+      "fallback_manifest_urls": [
+        "https://cdn.jsdelivr.net/gh/NekishOrig/Gai-Helper@main/map-region/manifest.json",
+        "https://cdn.statically.io/gh/NekishOrig/Gai-Helper/main/map-region/manifest.json"
+      ],
+      "source": "папка map-region/ в репозитории Gai-Helper (OpenFreeMap Bright, Google-подобная палитра)",
+      "attribution": "© OpenStreetMap contributors (ODbL 1.0)",
+      "cache": "persistent",
+      "prefetch": true,
+      "note": "Отдельная папка map-region/ в GitHub (не входит в APK): manifest.json + tiles/{z}/{x}/{y}.webp. При наличии интернета приложение подтягивает нужные тайлы области из GitHub (raw.githubusercontent.com / jsDelivr) и сохраняет их в постоянный кэш (Cache Storage / диск Android/iOS). Если Internet нет — используются встроенные офлайн-тайлы. Пакет наполняется скриптом scripts/build_region_pack.py."
     }
   },
   "attribution": "© OpenStreetMap contributors (ODbL 1.0); стиль — OpenFreeMap Bright и OSM Carto в Google-подобной палитре",

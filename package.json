@@ -1,6 +1,6 @@
 {
   "name": "gai-helper",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "Памятка сотрудника ГАИ: справочник по нарушениям ПДД (КоАП РФ, УК РФ), ФЗ «О полиции», приказу МВД России № 264, офлайн-карта и помощник проверки полиса ОСАГО.",
   "main": "www/index.html",
   "scripts": {
@@ -18,7 +18,9 @@
     "android:open": "node scripts/android_build.js open",
     "ios:sync": "node node_modules/@capacitor/cli/bin/capacitor sync ios",
     "ios:open": "node node_modules/@capacitor/cli/bin/capacitor open ios",
-    "build:offline": "node scripts/build_offline.js"
+    "build:offline": "node scripts/build_offline.js",
+    "data:km-routes": "python scripts/build_km_routes.py",
+    "map:region": "python scripts/build_region_pack.py"
   },
   "repository": {
     "type": "git",

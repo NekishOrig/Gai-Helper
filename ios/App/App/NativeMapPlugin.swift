@@ -148,8 +148,12 @@ public class NativeMapPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         view.frame = CGRect(x: x, y: y, width: max(1, w), height: max(1, h))
-        let round = abs(offX) < 0.5 && abs(offY) < 0.5
-            && abs(w - vpW) < 0.6 && abs(h - vpH) < 0.6
+        let topFrame = abs(offY) < 0.6
+        let leftFrame = abs(offX) < 0.6
+        let bottomFrame = abs(offY + h - vpH) < 0.6
+        let rightFrame = abs(offX + w - vpW) < 0.6
+        let round = topFrame && leftFrame && bottomFrame && rightFrame
+        view.setCornerFrame(top: topFrame, right: rightFrame, bottom: bottomFrame, left: leftFrame)
         view.setViewport(offX: offX, offY: offY, vpW: vpW, vpH: vpH, round: round)
         if view.isHidden {
             view.isHidden = false
