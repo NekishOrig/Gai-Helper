@@ -816,6 +816,11 @@
                 </button>
             </div>
             <div id="modalScrollBody" class="p-4 sm:p-6 overflow-y-auto custom-scrollbar space-y-4">
+                <div id="modalPddContainer" class="hidden">
+                    <h4 id="modalPddTitle" class="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5"></h4>
+                    <div id="modalArticlePdd" class="inline-flex items-start gap-2 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/50 text-sky-800 dark:text-sky-300 text-xs px-3 py-1.5 rounded-xl font-medium"></div>
+                </div>
+
                 <div>
                     <h4 class="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5" data-content="shared.modal.descHeader"></h4>
                     <p id="modalArticleDesc" class="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed bg-blue-50/60 dark:bg-slate-950/50 p-3.5 rounded-xl border border-blue-100/80 dark:border-slate-800"></p>
@@ -844,11 +849,6 @@
                         </button>
                     </div>
                     <div id="modalArticleMainText" class="text-xs font-mono whitespace-pre-line bg-blue-50/50 dark:bg-slate-950/80 text-slate-800 dark:text-slate-200 p-3.5 rounded-xl border border-blue-200/70 dark:border-slate-800 leading-relaxed max-h-64 overflow-y-auto custom-scrollbar select-all"></div>
-                </div>
-
-                <div id="modalPddContainer" class="hidden">
-                    <h4 id="modalPddTitle" class="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5"></h4>
-                    <div id="modalArticlePdd" class="inline-flex items-start gap-2 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/50 text-sky-800 dark:text-sky-300 text-xs px-3 py-1.5 rounded-xl font-medium"></div>
                 </div>
 
                 <div id="modalSanctionsSection">
@@ -1232,8 +1232,7 @@
         }
 
         function fabulasToText(fabulas) {
-            const pddPrefix = getContent('shared.modal.fabulaPddPrefix', '');
-            return fabulas.map(f => `${f.part}: ${f.fabula}${f.pdd ? `\n${pddPrefix}${f.pdd}` : ''}`).join('\n\n');
+            return fabulas.map(f => `${f.part}: ${f.fabula}`).join('\n\n');
         }
 
         // Автоподстановка км и названия а/д по текущему результату геопозиции.
@@ -1308,7 +1307,7 @@
             return list.map(f => {
                 const raw = String((f && f.fabula) || '');
                 const resolved = applyGeoToFabulaText(raw);
-                return { part: f && f.part, fabula: resolved, geoApplied: resolved !== raw, pdd: f && f.pdd ? String(f.pdd) : '' };
+                return { part: f && f.part, fabula: resolved, geoApplied: resolved !== raw };
             });
         }
 
@@ -1928,7 +1927,6 @@
                     </div>
                     <div id="${panelId}" class="fabula-panel border-t border-blue-50 dark:border-slate-800 px-3 py-3${hiddenCls}">
                         <p class="text-xs font-mono whitespace-pre-line text-slate-800 dark:text-slate-200 leading-relaxed select-all">${escapeHtml(keepNumbersTogether(f.fabula))}</p>
-                        ${f.pdd ? `<div class="mt-2 pt-2 border-t border-blue-50 dark:border-slate-800 text-[11px] leading-snug text-sky-800 dark:text-sky-300"><span class="font-semibold">${escapeHtml(getContent('shared.modal.fabulaPddPrefix', ''))}</span>${escapeHtml(keepNumbersTogether(f.pdd))}</div>` : ''}
                     </div>
                 </div>`;
             }).join('');
