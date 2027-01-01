@@ -12,8 +12,8 @@
     <link rel="apple-touch-icon" href="./icons/icon-192.png">
 
     <script>
-        // Тема применяется до отрисовки, чтобы не было вспышки светлого фона
-        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        // Тема по умолчанию — светлая (белая); тёмная включается только явным выбором пользователя
+        if (localStorage.theme === 'dark') {
             document.documentElement.classList.add('dark');
         }
     </script>
@@ -1914,14 +1914,14 @@
                 const chevCls = isOpen ? ' rotate-180' : '';
                 return `<div class="fabula-item rounded-xl border border-blue-100 dark:border-slate-800 bg-white dark:bg-slate-950/40 overflow-hidden" data-fabula-index="${idx}">
                     <div class="flex items-center gap-1 px-2 py-1.5 bg-blue-50/60 dark:bg-slate-900/60">
-                        <button type="button" class="fabula-toggle flex-1 min-w-0 flex items-center justify-between gap-2 text-left px-1.5 py-1 rounded-lg hover:bg-blue-100/60 dark:hover:bg-slate-800/60 transition" aria-expanded="${expanded}" aria-controls="${panelId}" data-fabula-index="${idx}">
+                        <button type="button" class="fabula-toggle flex-1 min-w-0 flex items-center justify-between gap-2 text-left px-1.5 py-1 rounded-lg transition" aria-expanded="${expanded}" aria-controls="${panelId}" data-fabula-index="${idx}">
                             <span class="flex items-center gap-2 min-w-0">
                                 <span class="flex-shrink-0 whitespace-nowrap text-[10px] font-bold uppercase tracking-wide bg-blue-700 text-white px-2 py-0.5 rounded-md">${escapeHtml(typographText(f.part))}</span>
                                 <span class="text-[11px] font-semibold text-blue-800 dark:text-sky-300">${escapeHtml(getContent('shared.modal.fabulaLabel', ''))}</span>
                             </span>
                             <i class="fabula-chevron fa-solid fa-chevron-down text-blue-600 dark:text-sky-400 text-[11px] transition-transform${chevCls}"></i>
                         </button>
-                        <button type="button" class="fabula-copy-btn flex-shrink-0 w-8 h-8 inline-flex items-center justify-center rounded-lg text-blue-700 dark:text-sky-300 bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-700 hover:bg-blue-50 dark:hover:bg-slate-800 transition" title="${escapeHtml(getContent('shared.modal.fabulaCopyTitle', ''))}" aria-label="${escapeHtml(fmt(getContent('shared.modal.fabulaCopyAria', ''), { part: f.part }))}" data-fabula-index="${idx}">
+                        <button type="button" class="fabula-copy-btn flex-shrink-0 w-8 h-8 inline-flex items-center justify-center rounded-lg text-blue-700 dark:text-sky-300 bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-700 transition" title="${escapeHtml(getContent('shared.modal.fabulaCopyTitle', ''))}" aria-label="${escapeHtml(fmt(getContent('shared.modal.fabulaCopyAria', ''), { part: f.part }))}" data-fabula-index="${idx}">
                             <i class="fa-solid fa-copy text-[11px]"></i>
                         </button>
                     </div>
@@ -2916,8 +2916,13 @@
         function computeNativeMapBounds() {
             if (!mapViewport) return { visible: false, pageVisible: false };
             if (state.currentPage !== 'map') return { visible: false, pageVisible: false };
-            const modalEl = document.getElementById('detailModal');
-            if (modalEl && !modalEl.classList.contains('hidden')) return { visible: false, pageVisible: false };
+            // Нативная карта рисуется поверх WebView, поэтому её нужно скрывать
+            // при любом открытом модальном окне (иначе она «вылезает» поверх него).
+            const modalIds = ['detailModal', 'aboutModal'];
+            for (let i = 0; i < modalIds.length; i++) {
+                const modalEl = document.getElementById(modalIds[i]);
+                if (modalEl && !modalEl.classList.contains('hidden')) return { visible: false, pageVisible: false };
+            }
             const vp = mapViewport.getBoundingClientRect();
             if (vp.width < 1 || vp.height < 1) return { visible: false, pageVisible: false };
             const page = document.getElementById('pageMap');
@@ -2932,9 +2937,17 @@
             const top = Math.max(vp.top, headerBottom);
             const right = Math.min(vp.right, winW);
             const bottom = Math.min(vp.bottom, navTop);
-            const scrollY = (typeof window.scrollY === 'number')
+            const docEl = document.documentElement;
+            const bodyEl = document.body;
+            let scrollY = (typeof window.scrollY === 'number')
                 ? window.scrollY
-                : ((document.documentElement && document.documentElement.scrollTop) || (document.body && document.body.scrollTop) || 0);
+                : ((docEl && docEl.scrollTop) || (bodyEl && bodyEl.scrollTop) || 0);
+            if (!Number.isFinite(scrollY)) scrollY = 0;
+            // На краях прокрутки WebView может отдавать overscroll-значение за
+            // пределами документа — ограничиваем, чтобы рамка карты не уезжала.
+            const docHeight = Math.max(docEl ? docEl.scrollHeight : 0, bodyEl ? bodyEl.scrollHeight : 0);
+            const maxScroll = Math.max(0, docHeight - winH);
+            scrollY = Math.max(0, Math.min(maxScroll, scrollY));
             // Абсолютные координаты контейнера карты в документе: нативная сторона
             // сама пересчитывает видимую рамку при каждом скролле WebView, не дожидаясь
             // моста JS -> native (иначе карта «убегает» во время прокрутки/флинга).
@@ -4954,6 +4967,9 @@
                     if (ok && mapLibre && mapLibreMode !== 'online') applyMapLibreConnectivity(true, { force: true });
                 });
             }
+            // Появилась сеть — сразу проверяем обновления в фоне и показываем плашку, если они есть.
+            // ignoreInterval снимает интервальный throttle, но не игнорирует «Позже» (dismiss).
+            runUpdateChecks(false, { ignoreInterval: true });
         });
 
         // ------------------------------------------------------------------
@@ -6457,7 +6473,7 @@
             const manifestUrl = getUpdatesManifestUrl();
             if (!manifestUrl) return null;
             const now = Date.now();
-            if (!opts.force) {
+            if (!opts.force && !opts.ignoreInterval) {
                 const last = Number(storageGet(KB_LAST_CHECK_KEY) || 0);
                 if (Number.isFinite(last) && last > 0 && now - last < getUpdatesCheckIntervalMs()) return null;
             }
@@ -6583,9 +6599,10 @@
 
         function runUpdateChecks(force, options) {
             const opts = options || {};
-            checkForKnowledgeUpdate({ force: force === true });
-            checkServiceWorkerUpdate(force === true);
-            if (!opts.skipAppRelease) checkForAppReleaseUpdate({ force: force === true });
+            const ignoreInterval = opts.ignoreInterval === true;
+            checkForKnowledgeUpdate({ force: force === true, ignoreInterval });
+            checkServiceWorkerUpdate(force === true || ignoreInterval);
+            if (!opts.skipAppRelease) checkForAppReleaseUpdate({ force: force === true, ignoreInterval });
         }
 
         // ------------------------------------------------------------------
@@ -6753,7 +6770,7 @@
             const force = opts.force === true;
             if (!force && typeof navigator !== 'undefined' && navigator.onLine === false) return null;
             const now = Date.now();
-            if (!force) {
+            if (!force && !opts.ignoreInterval) {
                 const last = Number(storageGet(APP_RELEASE_LAST_CHECK_KEY) || 0);
                 if (Number.isFinite(last) && last > 0 && now - last < getUpdatesCheckIntervalMs()) return null;
             }
@@ -6892,6 +6909,7 @@
             const aboutScrollBody = document.getElementById('aboutModalScrollBody');
             aboutModal.classList.remove('hidden');
             aboutModal.classList.add('flex');
+            if (isNativeMapActive()) syncNativeMapBounds(false);
             resetElementScroll(aboutScrollBody);
             if (!state.appInfo) {
                 getAppInfo().then(info => updateAboutInfoView(info)).catch(() => {});
@@ -6903,6 +6921,7 @@
             if (!aboutModal) return;
             aboutModal.classList.add('hidden');
             aboutModal.classList.remove('flex');
+            if (isNativeMapActive()) scheduleNativeMapBounds(false);
         }
 
         async function handleAboutCheckUpdate() {
