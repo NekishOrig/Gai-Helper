@@ -625,6 +625,137 @@
     </div>
 
     <!-- ========================================== -->
+    <!-- СТРАНИЦА: РАСЧЁТ ТОПЛИВА                   -->
+    <!-- ========================================== -->
+    <div id="pageFuel" class="page-content hidden min-h-screen flex-col">
+        <header class="bg-gradient-to-r from-blue-950 via-blue-900 to-blue-800 dark:from-slate-950 dark:via-blue-950 dark:to-slate-950 text-white shadow-lg sticky top-0 z-30 border-b-2 border-sky-400/70">
+            <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center space-x-2.5 min-w-0">
+                        <div class="w-11 h-11 rounded-xl shadow-inner border border-sky-300/25 flex-shrink-0 overflow-hidden bg-blue-900/40">
+                            <img src="./icons/icon-192.png" alt="" aria-hidden="true" width="44" height="44" class="w-full h-full object-cover block">
+                        </div>
+                        <div class="min-w-0">
+                            <h1 class="text-base sm:text-xl font-bold tracking-tight text-white flex items-center gap-2 flex-wrap">
+                                <span data-content="fuel.title"></span>
+                                <span class="text-[10px] sm:text-xs bg-blue-800/80 text-sky-200 px-2 py-0.5 rounded-full font-medium border border-sky-300/20" data-content="fuel.badge"></span>
+                            </h1>
+                            <p class="text-[11px] text-blue-200/90 dark:text-slate-400" data-content="fuel.subtitle"></p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 flex-shrink-0">
+                        <button type="button" onclick="toggleTheme()" data-content-aria-label="shared.themeToggle" class="flex items-center justify-center p-2.5 rounded-xl bg-blue-800/80 dark:bg-slate-900 text-blue-100 dark:text-slate-300 hover:bg-blue-700 dark:hover:bg-slate-800 border border-sky-300/20 dark:border-slate-700 transition flex-shrink-0">
+                            <i class="fa-solid fa-moon dark:hidden"></i>
+                            <i class="fa-solid fa-sun hidden dark:block text-sky-300"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="max-w-3xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 flex-1 space-y-4">
+            <section class="rounded-2xl border border-blue-200/80 dark:border-blue-900/60 bg-white dark:bg-slate-900 shadow-sm p-4 sm:p-5">
+                <div class="flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-sky-300 flex items-center justify-center border border-blue-100 dark:border-blue-900/50 flex-shrink-0">
+                        <i class="fa-solid fa-gas-pump"></i>
+                    </div>
+                    <div class="min-w-0 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                        <p class="font-bold text-slate-900 dark:text-white text-sm sm:text-base" data-content="fuel.infoTitle"></p>
+                        <p class="mt-1" data-content-html="fuel.infoHtml"></p>
+                    </div>
+                </div>
+
+                <div class="mt-4 rounded-xl border border-blue-100 dark:border-slate-800 bg-blue-50/50 dark:bg-slate-950/40 p-3 sm:p-4">
+                    <div id="fuelModeTabs" class="flex rounded-xl bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-700 p-1 gap-1" role="tablist" data-content-aria-label="fuel.modeAria"></div>
+
+                    <form id="fuelForm" class="mt-4 space-y-3" autocomplete="off" novalidate>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <label class="block" data-fuel-field="distance">
+                                <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                                    <span data-content="fuel.fields.distance.label"></span>
+                                    <span class="font-medium text-slate-400 dark:text-slate-500">(<span data-content="fuel.fields.distance.unit"></span>)</span>
+                                </span>
+                                <input type="text" id="fuelDistance" name="distance" inputmode="decimal" maxlength="12" data-fuel-input="distance" data-content-placeholder="fuel.fields.distance.placeholder" aria-describedby="fuelDistanceHint"
+                                       class="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500">
+                                <span id="fuelDistanceHint" class="block mt-1 text-[10px] leading-snug text-slate-400 dark:text-slate-500" data-content="fuel.fields.distance.hint"></span>
+                            </label>
+                            <label class="block" data-fuel-field="fuelAmount">
+                                <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                                    <span data-content="fuel.fields.fuelAmount.label"></span>
+                                    <span class="font-medium text-slate-400 dark:text-slate-500">(<span data-content="fuel.fields.fuelAmount.unit"></span>)</span>
+                                </span>
+                                <input type="text" id="fuelAmount" name="fuelAmount" inputmode="decimal" maxlength="12" data-fuel-input="fuelAmount" data-content-placeholder="fuel.fields.fuelAmount.placeholder" aria-describedby="fuelAmountHint"
+                                       class="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500">
+                                <span id="fuelAmountHint" class="block mt-1 text-[10px] leading-snug text-slate-400 dark:text-slate-500" data-content="fuel.fields.fuelAmount.hint"></span>
+                            </label>
+                            <label class="block" data-fuel-field="consumption">
+                                <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                                    <span data-content="fuel.fields.consumption.label"></span>
+                                    <span class="font-medium text-slate-400 dark:text-slate-500">(<span data-content="fuel.fields.consumption.unit"></span>)</span>
+                                </span>
+                                <input type="text" id="fuelConsumption" name="consumption" inputmode="decimal" maxlength="12" data-fuel-input="consumption" data-content-placeholder="fuel.fields.consumption.placeholder" aria-describedby="fuelConsumptionHint"
+                                       class="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500">
+                                <span id="fuelConsumptionHint" class="block mt-1 text-[10px] leading-snug text-slate-400 dark:text-slate-500" data-content="fuel.fields.consumption.hint"></span>
+                            </label>
+                            <label class="block" data-fuel-field="price">
+                                <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                                    <span data-content="fuel.fields.price.label"></span>
+                                    <span class="font-medium text-slate-400 dark:text-slate-500">(<span data-content="fuel.fields.price.unit"></span>)</span>
+                                </span>
+                                <input type="text" id="fuelPrice" name="price" inputmode="decimal" maxlength="12" data-fuel-input="price" data-content-placeholder="fuel.fields.price.placeholder" aria-describedby="fuelPriceHint"
+                                       class="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500">
+                                <span id="fuelPriceHint" class="block mt-1 text-[10px] leading-snug text-slate-400 dark:text-slate-500" data-content="fuel.fields.price.hint"></span>
+                            </label>
+                            <label class="block" data-fuel-field="tank">
+                                <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                                    <span data-content="fuel.fields.tank.label"></span>
+                                    <span class="font-medium text-slate-400 dark:text-slate-500">(<span data-content="fuel.fields.tank.unit"></span>)</span>
+                                </span>
+                                <input type="text" id="fuelTank" name="tank" inputmode="decimal" maxlength="12" data-fuel-input="tank" data-content-placeholder="fuel.fields.tank.placeholder" aria-describedby="fuelTankHint"
+                                       class="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500">
+                                <span id="fuelTankHint" class="block mt-1 text-[10px] leading-snug text-slate-400 dark:text-slate-500" data-content="fuel.fields.tank.hint"></span>
+                            </label>
+                            <label class="sm:col-span-2 flex items-start gap-2.5 rounded-xl border border-blue-100 dark:border-slate-800 bg-white dark:bg-slate-950/40 p-3 cursor-pointer" data-fuel-field="roundTrip">
+                                <input type="checkbox" id="fuelRoundTrip" name="roundTrip" data-fuel-input="roundTrip" class="mt-0.5 h-4 w-4 accent-blue-700 flex-shrink-0" aria-describedby="fuelRoundTripHint">
+                                <span class="min-w-0">
+                                    <span class="block text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200" data-content="fuel.fields.roundTrip.label"></span>
+                                    <span id="fuelRoundTripHint" class="block mt-0.5 text-[10px] leading-snug text-slate-400 dark:text-slate-500" data-content="fuel.fields.roundTrip.hint"></span>
+                                </span>
+                            </label>
+                        </div>
+
+                        <div id="fuelError" class="hidden text-[11px] font-medium text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/50 rounded-lg px-3 py-2" role="alert" aria-live="assertive"></div>
+
+                        <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+                            <button type="submit" id="fuelCalcBtn"
+                                    class="w-full flex-1 min-w-0 min-h-[3rem] inline-flex items-center justify-center gap-2 px-5 py-3.5 bg-blue-700 hover:bg-blue-800 active:bg-blue-900 text-white rounded-xl text-xs sm:text-sm font-bold shadow-sm transition text-center leading-snug">
+                                <i class="fa-solid fa-calculator flex-shrink-0"></i>
+                                <span data-content="fuel.actions.calculate"></span>
+                            </button>
+                            <button type="button" id="fuelResetBtn"
+                                    class="w-full sm:w-auto flex-shrink-0 min-h-[3rem] inline-flex items-center justify-center gap-2 px-4 py-3.5 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl text-xs sm:text-sm font-bold border border-slate-200 dark:border-slate-700 transition text-center leading-snug">
+                                <i class="fa-solid fa-eraser flex-shrink-0"></i>
+                                <span data-content="fuel.actions.reset"></span>
+                            </button>
+                        </div>
+                        <p class="text-[10px] leading-snug text-slate-400 dark:text-slate-500" data-content="fuel.notes.saved"></p>
+                    </form>
+                </div>
+
+                <div class="mt-4">
+                    <h2 class="text-[11px] font-bold text-blue-700 dark:text-sky-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
+                        <i class="fa-solid fa-list-check"></i> <span data-content="fuel.results.title"></span>
+                    </h2>
+                    <div id="fuelResults" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" aria-live="polite">
+                        <p class="text-xs text-slate-500 dark:text-slate-400" data-content="fuel.results.empty"></p>
+                    </div>
+                    <p class="mt-3 text-[10px] leading-relaxed text-slate-400 dark:text-slate-500" data-content="fuel.notes.disclaimer"></p>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- ========================================== -->
     <!-- СТРАНИЦА 5: ПРИКАЗЫ МВД (ПРИКАЗ № 264)      -->
     <!-- ========================================== -->
     <div id="pageOrders" class="page-content hidden min-h-screen flex-col">
@@ -760,6 +891,11 @@
                 <i class="fa-solid fa-file-shield flex-shrink-0"></i>
                 <span class="md:hidden" data-content="nav.policy.short"></span>
                 <span class="hidden md:inline" data-content="nav.policy.long"></span>
+            </button>
+            <button type="button" id="navBtnFuel" onclick="switchPage('fuel')" class="nav-btn flex-1 min-w-0 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-2 lg:px-2.5 py-2 rounded-2xl font-bold text-[10px] sm:text-xs whitespace-nowrap">
+                <i class="fa-solid fa-gas-pump flex-shrink-0"></i>
+                <span class="md:hidden" data-content="nav.fuel.short"></span>
+                <span class="hidden md:inline" data-content="nav.fuel.long"></span>
             </button>
             <button type="button" id="navBtnOrders" onclick="switchPage('orders')" class="nav-btn flex-1 min-w-0 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-2 lg:px-2.5 py-2 rounded-2xl font-bold text-[10px] sm:text-xs whitespace-nowrap">
                 <i class="fa-solid fa-clipboard-list flex-shrink-0"></i>
@@ -1415,7 +1551,7 @@
                 resetWindowScrollNow();
             }, 0);
         }
-        const PAGE_IDS = ['pdd', 'rights', 'fz', 'map', 'policy', 'orders'];
+        const PAGE_IDS = ['pdd', 'rights', 'fz', 'map', 'policy', 'fuel', 'orders'];
         function pageFromLocation() {
             const raw = String(location.hash || '').replace(/^#\/?/, '');
             return PAGE_IDS.includes(raw) ? raw : 'pdd';
@@ -1429,6 +1565,7 @@
                 fz: document.getElementById('pageFz'),
                 map: document.getElementById('pageMap'),
                 policy: document.getElementById('pagePolicy'),
+                fuel: document.getElementById('pageFuel'),
                 orders: document.getElementById('pageOrders')
             };
             const navEls = {
@@ -1437,6 +1574,7 @@
                 fz: document.getElementById('navBtnFz'),
                 map: document.getElementById('navBtnMap'),
                 policy: document.getElementById('navBtnPolicy'),
+                fuel: document.getElementById('navBtnFuel'),
                 orders: document.getElementById('navBtnOrders')
             };
             PAGE_IDS.forEach(id => {
@@ -7520,6 +7658,345 @@
         }
 
         // ------------------------------------------------------------------
+        // Расчёт топлива: расход, стоимость поездки, запас хода
+        // Все подписи, единицы, пределы и коэффициенты — в content.json → fuel
+        // ------------------------------------------------------------------
+        function initFuelCalculator() {
+            const form = document.getElementById('fuelForm');
+            if (!form) return;
+            const tabsEl = document.getElementById('fuelModeTabs');
+            const resultsEl = document.getElementById('fuelResults');
+            const errorEl = document.getElementById('fuelError');
+            const resetBtn = document.getElementById('fuelResetBtn');
+            if (!tabsEl || !resultsEl) return;
+
+            const cfg = getContent('fuel', null);
+            if (!cfg || typeof cfg !== 'object') return;
+            const modesCfg = cfg.modes && typeof cfg.modes === 'object' ? cfg.modes : {};
+            const fieldsCfg = cfg.fields && typeof cfg.fields === 'object' ? cfg.fields : {};
+            const resultsCfg = cfg.results && typeof cfg.results === 'object' ? cfg.results : {};
+            const resultItems = resultsCfg.items && typeof resultsCfg.items === 'object' ? resultsCfg.items : {};
+            const errorsCfg = cfg.errors && typeof cfg.errors === 'object' ? cfg.errors : {};
+            const defaultsCfg = cfg.defaults && typeof cfg.defaults === 'object' ? cfg.defaults : {};
+            const modeOrder = Array.isArray(modesCfg.order) ? modesCfg.order.filter(id => modesCfg[id] && typeof modesCfg[id] === 'object') : [];
+            if (!modeOrder.length) return;
+            const defaultMode = (typeof defaultsCfg.mode === 'string' && modeOrder.includes(defaultsCfg.mode)) ? defaultsCfg.mode : modeOrder[0];
+            const storageKey = cfg.settings && typeof cfg.settings.storageKey === 'string' ? cfg.settings.storageKey.trim() : '';
+            const locale = cfg.format && typeof cfg.format.locale === 'string' && cfg.format.locale.trim() ? cfg.format.locale.trim() : 'ru-RU';
+
+            const inputs = {};
+            form.querySelectorAll('[data-fuel-input]').forEach(el => { inputs[el.dataset.fuelInput] = el; });
+            const fieldWrappers = {};
+            form.querySelectorAll('[data-fuel-field]').forEach(el => { fieldWrappers[el.dataset.fuelField] = el; });
+            let activeMode = defaultMode;
+
+            function sanitizeFuelIcon(value) {
+                const raw = typeof value === 'string' ? value.trim() : '';
+                return /^fa-[a-z0-9-]+$/.test(raw) ? raw : 'fa-circle-info';
+            }
+            function fuelFieldLabel(key) {
+                const conf = fieldsCfg[key] || {};
+                const label = typeof conf.label === 'string' && conf.label.trim() ? conf.label : key;
+                return typographText(label);
+            }
+            function formatFuelNumber(value, decimals) {
+                const d = Number.isFinite(Number(decimals)) ? Math.max(0, Math.min(6, Math.trunc(Number(decimals)))) : 2;
+                try {
+                    return new Intl.NumberFormat(locale, { minimumFractionDigits: d, maximumFractionDigits: d }).format(value);
+                } catch (err) {
+                    return Number(value).toFixed(d).replace('.', ',');
+                }
+            }
+            function formatFuelLimit(value) {
+                const n = Number(value);
+                if (!Number.isFinite(n)) return String(value);
+                try {
+                    return new Intl.NumberFormat(locale, { maximumFractionDigits: 4 }).format(n);
+                } catch (err) {
+                    return String(n).replace('.', ',');
+                }
+            }
+            function parseFuelNumber(rawValue) {
+                const raw = String(rawValue ?? '').trim();
+                if (!raw) return { empty: true };
+                const normalized = raw.replace(/\s+/g, '').replace(',', '.');
+                if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)) return { invalid: true };
+                const num = Number(normalized);
+                if (!Number.isFinite(num)) return { invalid: true };
+                return { value: num };
+            }
+            function showFuelError(messages) {
+                if (!errorEl) return;
+                if (!messages || !messages.length) {
+                    errorEl.classList.add('hidden');
+                    errorEl.textContent = '';
+                    return;
+                }
+                errorEl.textContent = typographText(messages.join(' '));
+                errorEl.classList.remove('hidden');
+            }
+            function syncFuelModeUi() {
+                const modeCfg = modesCfg[activeMode] || {};
+                const visibleFields = Array.isArray(modeCfg.fields) ? modeCfg.fields : [];
+                tabsEl.querySelectorAll('[data-fuel-mode]').forEach(btn => {
+                    const active = btn.dataset.fuelMode === activeMode;
+                    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+                    btn.classList.toggle('is-active', active);
+                });
+                Object.keys(fieldWrappers).forEach(key => {
+                    fieldWrappers[key].classList.toggle('hidden', !visibleFields.includes(key));
+                });
+            }
+            function renderFuelModeTabs() {
+                tabsEl.innerHTML = '';
+                modeOrder.forEach(modeId => {
+                    const modeCfg = modesCfg[modeId] || {};
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.setAttribute('role', 'tab');
+                    btn.setAttribute('aria-controls', 'fuelForm');
+                    btn.setAttribute('aria-selected', 'false');
+                    btn.dataset.fuelMode = modeId;
+                    btn.className = 'fuel-mode-tab flex-1 min-w-0 inline-flex items-center justify-center gap-1 px-2 sm:px-3 py-2 rounded-lg text-[11px] sm:text-xs font-bold transition';
+                    const icon = document.createElement('i');
+                    icon.className = 'fa-solid ' + sanitizeFuelIcon(modeCfg.icon);
+                    icon.setAttribute('aria-hidden', 'true');
+                    const label = document.createElement('span');
+                    label.textContent = typographText(typeof modeCfg.label === 'string' ? modeCfg.label : modeId);
+                    btn.appendChild(icon);
+                    btn.appendChild(label);
+                    btn.addEventListener('click', () => {
+                        if (activeMode === modeId) return;
+                        activeMode = modeId;
+                        syncFuelModeUi();
+                        calculateFuel({ showErrors: true });
+                        saveFuelState();
+                    });
+                    tabsEl.appendChild(btn);
+                });
+                syncFuelModeUi();
+            }
+            function validateFuel() {
+                const modeCfg = modesCfg[activeMode] || {};
+                const visibleFields = Array.isArray(modeCfg.fields) ? modeCfg.fields : [];
+                const values = {};
+                const messages = [];
+                Object.keys(inputs).forEach(key => {
+                    if (inputs[key] && typeof inputs[key].removeAttribute === 'function') inputs[key].removeAttribute('aria-invalid');
+                });
+                visibleFields.forEach(key => {
+                    const conf = fieldsCfg[key] || {};
+                    const el = inputs[key];
+                    if (!el) return;
+                    if (el.type === 'checkbox') {
+                        values[key] = !!el.checked;
+                        return;
+                    }
+                    const parsed = parseFuelNumber(el.value);
+                    if (parsed.empty) {
+                        if (conf.required) {
+                            messages.push(fmt(errorsCfg.required || '', { field: fuelFieldLabel(key) }));
+                            el.setAttribute('aria-invalid', 'true');
+                        } else {
+                            values[key] = null;
+                        }
+                        return;
+                    }
+                    if (parsed.invalid) {
+                        messages.push(fmt(errorsCfg.number || '', { field: fuelFieldLabel(key) }));
+                        el.setAttribute('aria-invalid', 'true');
+                        return;
+                    }
+                    const min = typeof conf.min === 'number' && Number.isFinite(conf.min) ? conf.min : null;
+                    const max = typeof conf.max === 'number' && Number.isFinite(conf.max) ? conf.max : null;
+                    if (min !== null && parsed.value < min) {
+                        messages.push(fmt(errorsCfg.min || '', { field: fuelFieldLabel(key), min: formatFuelLimit(min) }));
+                        el.setAttribute('aria-invalid', 'true');
+                        return;
+                    }
+                    if (max !== null && parsed.value > max) {
+                        messages.push(fmt(errorsCfg.max || '', { field: fuelFieldLabel(key), max: formatFuelLimit(max) }));
+                        el.setAttribute('aria-invalid', 'true');
+                        return;
+                    }
+                    values[key] = parsed.value;
+                });
+                return { ok: messages.length === 0, values, messages };
+            }
+            function computeFuel(values) {
+                const consumption = values.consumption;
+                const price = values.price;
+                const costPerKm = consumption * price / 100;
+                const costPer100 = consumption * price;
+                if (activeMode === 'fuelAmount') {
+                    const amount = values.fuelAmount;
+                    return {
+                        range: amount * 100 / consumption,
+                        fuelCost: amount * price,
+                        costPerKm,
+                        costPer100
+                    };
+                }
+                const roundTripCfg = fieldsCfg.roundTrip || {};
+                const factor = Number(roundTripCfg.factor) > 0 ? Number(roundTripCfg.factor) : 2;
+                const distance = values.distance * (values.roundTrip ? factor : 1);
+                const fuelNeeded = distance * consumption / 100;
+                const computed = {
+                    fuelNeeded,
+                    tripCost: fuelNeeded * price,
+                    costPerKm,
+                    costPer100
+                };
+                if (values.tank != null) {
+                    computed.tankRange = values.tank * 100 / consumption;
+                    computed.refuels = Math.max(0, Math.ceil(fuelNeeded / values.tank - 1e-9) - 1);
+                }
+                return computed;
+            }
+            function renderFuelResults(computed) {
+                const modeCfg = modesCfg[activeMode] || {};
+                const order = Array.isArray(modeCfg.results) ? modeCfg.results : [];
+                const cards = [];
+                order.forEach(id => {
+                    const item = resultItems[id];
+                    const value = computed ? computed[id] : null;
+                    if (!item || typeof item !== 'object' || typeof value !== 'number' || !Number.isFinite(value)) return;
+                    const icon = sanitizeFuelIcon(item.icon);
+                    const label = typographText(typeof item.label === 'string' ? item.label : id);
+                    const unit = typographText(typeof item.unit === 'string' ? item.unit : '');
+                    const valueText = formatFuelNumber(value, item.decimals);
+                    cards.push(
+                        '<div class="fuel-result-card rounded-xl border border-blue-100 dark:border-slate-800 bg-white dark:bg-slate-950/40 p-3 flex items-start gap-2.5">' +
+                            '<div class="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-sky-300 border border-blue-100 dark:border-blue-900/50 flex items-center justify-center flex-shrink-0"><i class="fa-solid ' + escapeHtml(icon) + '" aria-hidden="true"></i></div>' +
+                            '<div class="min-w-0">' +
+                                '<p class="text-[10px] uppercase tracking-wide font-bold text-slate-400 dark:text-slate-500 leading-snug">' + escapeHtml(label) + '</p>' +
+                                '<p class="mt-0.5 text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-tight tabular-nums">' + escapeHtml(valueText) +
+                                    (unit ? ' <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">' + escapeHtml(unit) + '</span>' : '') +
+                                '</p>' +
+                            '</div>' +
+                        '</div>'
+                    );
+                });
+                if (!cards.length) {
+                    resultsEl.innerHTML = '';
+                    const empty = document.createElement('p');
+                    empty.className = 'text-xs text-slate-500 dark:text-slate-400';
+                    empty.textContent = typographText(typeof resultsCfg.empty === 'string' ? resultsCfg.empty : '');
+                    resultsEl.appendChild(empty);
+                    return;
+                }
+                resultsEl.innerHTML = cards.join('');
+            }
+            function calculateFuel(options) {
+                const showErrors = !!(options && options.showErrors);
+                const validation = validateFuel();
+                if (!validation.ok) {
+                    renderFuelResults(null);
+                    showFuelError(showErrors ? validation.messages : []);
+                    return;
+                }
+                showFuelError([]);
+                renderFuelResults(computeFuel(validation.values));
+            }
+            function collectFuelState() {
+                const values = {};
+                Object.keys(inputs).forEach(key => {
+                    const el = inputs[key];
+                    if (!el) return;
+                    values[key] = el.type === 'checkbox' ? !!el.checked : String(el.value ?? '');
+                });
+                return { mode: activeMode, values };
+            }
+            function saveFuelState() {
+                if (!storageKey) return;
+                storageSet(storageKey, JSON.stringify(collectFuelState()));
+            }
+            function readFuelState() {
+                if (!storageKey) return null;
+                try {
+                    const raw = storageGet(storageKey);
+                    if (!raw) return null;
+                    const parsed = JSON.parse(raw);
+                    return parsed && typeof parsed === 'object' ? parsed : null;
+                } catch (err) {
+                    return null;
+                }
+            }
+            function applyFuelDefaults() {
+                activeMode = defaultMode;
+                Object.keys(inputs).forEach(key => {
+                    const el = inputs[key];
+                    if (!el) return;
+                    const fallback = defaultsCfg[key];
+                    if (el.type === 'checkbox') {
+                        el.checked = !!fallback;
+                    } else {
+                        el.value = fallback != null ? String(fallback) : '';
+                    }
+                });
+            }
+            function restoreFuelState() {
+                const saved = readFuelState();
+                if (!saved) {
+                    applyFuelDefaults();
+                    return;
+                }
+                activeMode = (typeof saved.mode === 'string' && modeOrder.includes(saved.mode)) ? saved.mode : defaultMode;
+                const savedValues = saved.values && typeof saved.values === 'object' ? saved.values : {};
+                Object.keys(inputs).forEach(key => {
+                    const el = inputs[key];
+                    if (!el) return;
+                    const hasSaved = Object.prototype.hasOwnProperty.call(savedValues, key);
+                    if (el.type === 'checkbox') {
+                        if (hasSaved) el.checked = !!savedValues[key];
+                        else el.checked = !!defaultsCfg[key];
+                    } else if (hasSaved && (typeof savedValues[key] === 'string' || typeof savedValues[key] === 'number')) {
+                        el.value = String(savedValues[key]);
+                    } else {
+                        el.value = defaultsCfg[key] != null ? String(defaultsCfg[key]) : '';
+                    }
+                });
+            }
+
+            renderFuelModeTabs();
+            restoreFuelState();
+            syncFuelModeUi();
+
+            form.addEventListener('submit', (ev) => {
+                ev.preventDefault();
+                calculateFuel({ showErrors: true });
+                saveFuelState();
+            });
+            form.addEventListener('input', () => {
+                calculateFuel();
+                saveFuelState();
+            });
+            form.addEventListener('change', () => {
+                calculateFuel({ showErrors: true });
+                saveFuelState();
+            });
+            if (resetBtn) {
+                resetBtn.addEventListener('click', () => {
+                    applyFuelDefaults();
+                    if (storageKey) {
+                        try { window.localStorage.removeItem(storageKey); } catch (err) { /* ignore */ }
+                    }
+                    syncFuelModeUi();
+                    calculateFuel();
+                });
+            }
+            calculateFuel();
+
+            window.GaiFuelCalculator = {
+                getState: () => collectFuelState(),
+                recalculate: (opts) => {
+                    calculateFuel({ showErrors: !(opts && opts.showErrors === false) });
+                    return resultsEl.textContent;
+                }
+            };
+        }
+
+        // ------------------------------------------------------------------
         // Обработчики
         // ------------------------------------------------------------------
         document.getElementById('closeModal').addEventListener('click', closeModalHandler);
@@ -7754,6 +8231,7 @@
             bindFzFilters();
             bindOrderToc();
             initPolicyPage();
+            initFuelCalculator();
             initCapacitorIntegration();
             initKnowledgeBaseUi();
             initAboutModalUi();

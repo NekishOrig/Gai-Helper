@@ -146,6 +146,10 @@
     "orders": {
       "short": "Приказы",
       "long": "Приказы МВД"
+    },
+    "fuel": {
+      "short": "Топливо",
+      "long": "Расчёт топлива"
     }
   },
   "pdd": {
@@ -603,6 +607,195 @@
       "openingInApp": "Открывается встроенный браузер НСИС — вставьте данные вручную.{offlineNote}",
       "openAnywayInApp": "{msg} Встроенный браузер НСИС всё равно откроется.{offlineNote}",
       "openFailed": "Не удалось открыть встроенный браузер. Откройте страницу НСИС вручную: https://nsis.ru/products/osago/check/"
+    }
+  },
+  "fuel": {
+    "title": "Расчёт топлива",
+    "badge": "Калькулятор",
+    "subtitle": "Расход на поездку, стоимость и запас хода",
+    "infoTitle": "Как пользоваться калькулятором",
+    "infoHtml": "Выберите способ расчёта, укажите расстояние или количество топлива, расход и цену за литр. Калькулятор посчитает, сколько топлива потребуется, во сколько обойдётся поездка и сколько километров можно проехать. По желанию укажите объём бака — тогда появится запас хода на одном баке и число дозаправок в пути. Расчёт справочный: фактические значения зависят от стиля вождения, загрузки, погоды и состояния автомобиля.",
+    "modeAria": "Способ расчёта",
+    "modes": {
+      "order": [
+        "distance",
+        "fuelAmount"
+      ],
+      "distance": {
+        "label": "По расстоянию",
+        "icon": "fa-route",
+        "fields": [
+          "distance",
+          "consumption",
+          "price",
+          "tank",
+          "roundTrip"
+        ],
+        "results": [
+          "fuelNeeded",
+          "tripCost",
+          "costPerKm",
+          "costPer100",
+          "tankRange",
+          "refuels"
+        ]
+      },
+      "fuelAmount": {
+        "label": "По количеству топлива",
+        "icon": "fa-gas-pump",
+        "fields": [
+          "fuelAmount",
+          "consumption",
+          "price"
+        ],
+        "results": [
+          "range",
+          "fuelCost",
+          "costPerKm",
+          "costPer100"
+        ]
+      }
+    },
+    "fields": {
+      "distance": {
+        "label": "Расстояние поездки",
+        "unit": "км",
+        "placeholder": "Например, 120",
+        "hint": "Длина маршрута в одну сторону; для поездки туда и обратно включите галочку ниже.",
+        "min": 0.01,
+        "max": 100000,
+        "required": true,
+        "decimals": 2
+      },
+      "fuelAmount": {
+        "label": "Количество топлива",
+        "unit": "л",
+        "placeholder": "Например, 40",
+        "hint": "Объём топлива, для которого нужно узнать запас хода и стоимость.",
+        "min": 0.01,
+        "max": 100000,
+        "required": true,
+        "decimals": 2
+      },
+      "consumption": {
+        "label": "Расход топлива",
+        "unit": "л/100 км",
+        "placeholder": "Например, 8,5",
+        "hint": "Средний расход по бортовому компьютеру или паспортная норма автомобиля.",
+        "min": 0.01,
+        "max": 500,
+        "required": true,
+        "decimals": 2
+      },
+      "price": {
+        "label": "Цена топлива",
+        "unit": "₽/л",
+        "placeholder": "Например, 62,50",
+        "hint": "Стоимость одного литра на заправке.",
+        "min": 0,
+        "max": 100000,
+        "required": true,
+        "decimals": 2
+      },
+      "tank": {
+        "label": "Объём бака (необязательно)",
+        "unit": "л",
+        "placeholder": "Например, 50",
+        "hint": "Заполните, чтобы узнать запас хода на одном баке и число дозаправок в пути.",
+        "min": 0.01,
+        "max": 5000,
+        "required": false,
+        "decimals": 2
+      },
+      "roundTrip": {
+        "label": "Туда и обратно",
+        "hint": "Учитывать обратную дорогу: расстояние умножается на 2.",
+        "icon": "fa-arrows-left-right",
+        "factor": 2
+      }
+    },
+    "defaults": {
+      "mode": "distance",
+      "distance": "100",
+      "fuelAmount": "40",
+      "consumption": "8.5",
+      "price": "62",
+      "tank": "50",
+      "roundTrip": false
+    },
+    "results": {
+      "title": "Результат расчёта",
+      "empty": "Введите данные — результат появится здесь.",
+      "items": {
+        "fuelNeeded": {
+          "label": "Потребуется топлива",
+          "unit": "л",
+          "decimals": 2,
+          "icon": "fa-gas-pump"
+        },
+        "tripCost": {
+          "label": "Стоимость поездки",
+          "unit": "₽",
+          "decimals": 2,
+          "icon": "fa-wallet"
+        },
+        "costPerKm": {
+          "label": "Стоимость 1 км",
+          "unit": "₽/км",
+          "decimals": 2,
+          "icon": "fa-road"
+        },
+        "costPer100": {
+          "label": "Стоимость 100 км",
+          "unit": "₽",
+          "decimals": 2,
+          "icon": "fa-gauge-high"
+        },
+        "tankRange": {
+          "label": "Запас хода на одном баке",
+          "unit": "км",
+          "decimals": 1,
+          "icon": "fa-battery-three-quarters"
+        },
+        "refuels": {
+          "label": "Дозаправок в пути (при полном баке)",
+          "unit": "раз",
+          "decimals": 0,
+          "icon": "fa-gas-pump"
+        },
+        "range": {
+          "label": "Запас хода на это топливо",
+          "unit": "км",
+          "decimals": 1,
+          "icon": "fa-road"
+        },
+        "fuelCost": {
+          "label": "Стоимость топлива",
+          "unit": "₽",
+          "decimals": 2,
+          "icon": "fa-wallet"
+        }
+      }
+    },
+    "format": {
+      "locale": "ru-RU"
+    },
+    "settings": {
+      "storageKey": "gai_fuel_calc_v1"
+    },
+    "actions": {
+      "calculate": "Рассчитать",
+      "reset": "Сбросить"
+    },
+    "errors": {
+      "required": "Заполните поле «{field}».",
+      "number": "Поле «{field}»: введите число (можно с запятой вместо точки).",
+      "min": "Поле «{field}»: значение должно быть не меньше {min}.",
+      "max": "Поле «{field}»: значение не должно быть больше {max}."
+    },
+    "notes": {
+      "saved": "Последние введённые значения сохраняются на этом устройстве.",
+      "disclaimer": "Расчёт справочный. Фактический расход зависит от скорости, загрузки, погоды, давления в шинах и состояния автомобиля."
     }
   },
   "appOverrides": {
