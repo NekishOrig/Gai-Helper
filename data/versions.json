@@ -1,12 +1,12 @@
 {
   "schema": 1,
-  "version": "2027.01.01.3",
-  "updated": "2027-01-01T08:56:36.785Z",
+  "version": "2027.01.01.4",
+  "updated": "2027-01-01T09:46:24.391Z",
   "baseUrl": "",
   "files": {
     "content.json": {
-      "sha256": "51296a769cdb7a9071c22312cfa4ec950e8d7991436ae9771b22f79081cface3",
-      "size": 48799
+      "sha256": "c0b9238cc2e6222565030d5750c79c319e1f51dd305b644de9b6b36846102baa",
+      "size": 48854
     },
     "pdd.json": {
       "sha256": "1caeb5f30f02e9fce30816064349975db8a5b7a954dd632b8a5a673f02a395c0",
@@ -27,6 +27,10 @@
     "road_offline.json": {
       "sha256": "ff3f54751ea4aee50246caa7063d53c6b83238afffa019e4424f9281dd6a44fc",
       "size": 906501
+    },
+    "settlements.json": {
+      "sha256": "8f53d9d8f6d14aab42dd3c6c7d56377a2aefd9e699c702aa7e0bbd1f6f583647",
+      "size": 15101
     }
   }
 }

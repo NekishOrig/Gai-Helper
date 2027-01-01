@@ -394,6 +394,7 @@
         "derivedNeighborNotFound": "соседняя привязка на этой дороге для интерполяции не найдена",
         "realNeighborNotFound": "соседний столб на этой дороге для интерполяции не найден"
       },
+      "settlementSuffix": " • н. п. {settlement}",
       "templates": {
         "interpStatus": "≈ км {km}, {label}",
         "interpMeta": "Интерполяция по проекции между км {kmA} и км {kmB} (ближайший км-столб в {dist}) • {label}{typeNote} • точность оценки ±{err} км ({gpsNote}) • {sourceNote}",

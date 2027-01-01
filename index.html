@@ -2916,7 +2916,7 @@
                 try {
                     mapLibre.easeTo({
                         center: [pos.lon, pos.lat],
-                        zoom: needZoom ? 14 : mapLibre.getZoom(),
+                        zoom: needZoom ? appZoomToMapLibre(14) : mapLibre.getZoom(),
                         duration: 320
                     });
                 } catch (err) { /* ignore */ }
@@ -2965,6 +2965,14 @@
                 return;
             }
             mapOverview.classList.remove('hidden');
+            const overviewFile = (preferHdMapAssets() && meta.file_2x)
+                ? meta.file_2x
+                : (meta.file || 'surgut-250km-googlelike.png');
+            const overviewBg = `url("./assets/map/${overviewFile}")`;
+            if (mapOverview.dataset.bgFile !== overviewFile) {
+                mapOverview.dataset.bgFile = overviewFile;
+                mapOverview.style.backgroundImage = overviewBg;
+            }
             const baseZoom = Number(meta.scale && meta.scale.zoom) || 8;
             const scale = Math.pow(2, z - baseZoom);
             const west = Number(meta.coverage.west_lon);
@@ -2986,7 +2994,7 @@
                 const range = set.ranges && set.ranges[String(z)];
                 if (range && x >= range.xMin && x <= range.xMax && y >= range.yMin && y <= range.yMax) {
                     return {
-                        url: String(set.path).replace('{z}', z).replace('{x}', x).replace('{y}', y),
+                        url: offlineSetTileUrl(set, z, x, y),
                         z, x, y, exact: true
                     };
                 }
@@ -3006,7 +3014,7 @@
                     const range = set.ranges && set.ranges[String(oz)];
                     if (range && ax >= range.xMin && ax <= range.xMax && ay >= range.yMin && ay <= range.yMax) {
                         return {
-                            url: String(set.path).replace('{z}', oz).replace('{x}', ax).replace('{y}', ay),
+                            url: offlineSetTileUrl(set, oz, ax, ay),
                             z: oz, x: ax, y: ay, exact: false
                         };
                     }
@@ -3046,7 +3054,7 @@
                     for (let ax = ax0; ax <= ax1; ax++) {
                         for (let ay = ay0; ay <= ay1; ay++) {
                             out.push({
-                                url: String(set.path).replace('{z}', oz).replace('{x}', ax).replace('{y}', ay),
+                                url: offlineSetTileUrl(set, oz, ax, ay),
                                 z: oz, x: ax, y: ay, exact: false
                             });
                             covered++;
@@ -3576,6 +3584,28 @@
         let mapLibreRetryDelay = 2500;
         let mapLibreOnlineErrorCount = 0;
         let mapLibreUiRaf = null;
+        // MapLibre использует мировой тайл 512 px, а наша карта/тайлы — 256 px:
+        // zoom MapLibre = наш zoom - 1. Без этого тайлы рисуются растянутыми в 2 раза.
+        const MAPLIBRE_ZOOM_DELTA = -1;
+        function appZoomToMapLibre(z) { return Number(z) + MAPLIBRE_ZOOM_DELTA; }
+        function mapLibreZoomToApp(z) { return Number(z) - MAPLIBRE_ZOOM_DELTA; }
+        function mapLibreTileOverscale() {
+            return (Number(window.devicePixelRatio) || 1) > 2.05 ? 1 : 0;
+        }
+        function mapLibreRemoteOverscale() {
+            const dpr = Number(window.devicePixelRatio) || 1;
+            if (dpr > 2.5) return 2;
+            if (dpr > 1.25) return 1;
+            return 0;
+        }
+        function preferHdMapAssets() {
+            return (Number(window.devicePixelRatio) || 1) >= 1.5;
+        }
+        function offlineSetTileUrl(set, z, x, y) {
+            if (!set) return '';
+            const template = (preferHdMapAssets() && set.path_2x) ? set.path_2x : set.path;
+            return String(template || '').replace('{z}', z).replace('{x}', x).replace('{y}', y);
+        }
 
         // ------------------------------------------------------------------
         // Удалённый пакет детальных тайлов региона (папка map-region/ в GitHub):
@@ -3853,10 +3883,12 @@
             return [west, latOfY(range.yMax + 1), east, latOfY(range.yMin)];
         }
 
-        function buildMapLibreOfflineStyle(meta) {
-            if (meta && mapLibreStyleOfflineCache) return JSON.parse(JSON.stringify(mapLibreStyleOfflineCache));
+        function buildMapLibreOfflineStyle(meta, opts) {
+            const deferRemote = !!(opts && opts.deferRemote);
+            if (!deferRemote && meta && mapLibreStyleOfflineCache) return JSON.parse(JSON.stringify(mapLibreStyleOfflineCache));
             const cov = getMapCoverage();
             if (!cov) return null;
+            const overscale = mapLibreTileOverscale();
             const style = {
                 version: 8,
                 name: 'gai-offline',
@@ -3880,7 +3912,7 @@
                 id: 'local-overview',
                 type: 'raster',
                 source: 'local-overview',
-                minzoom: MAP_MIN_ZOOM,
+                minzoom: MAP_MIN_ZOOM + MAPLIBRE_ZOOM_DELTA,
                 maxzoom: 10,
                 paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' }
             });
@@ -3897,20 +3929,27 @@
                     const range = set.ranges[String(z)];
                     if (!range) return;
                     const sourceId = 'local-' + setName + '-z' + z;
+                    // Область (+250 км) есть только на z10: уменьшенный tileSize заставляет
+                    // MapLibre брать z10-тайлы уже с z9, а не растягивать обзорную картинку.
+                    const tileSize = setName === 'region' ? 128 : (256 >> overscale);
                     style.sources[sourceId] = {
                         type: 'raster',
                         tiles: [mapLibreAbsUrl(template)],
-                        tileSize: 256,
+                        tileSize,
                         minzoom: z,
                         maxzoom: z,
                         bounds: mapTileRangeToBounds(range, z)
                     };
+                    const minz = setName === 'region'
+                        ? (MAP_MIN_ZOOM + MAPLIBRE_ZOOM_DELTA)
+                        : (z - overscale - 1);
+                    const maxz = (setName === 'region' || z === mapMaxZoom()) ? 24 : (z - overscale);
                     group.push({
                         id: sourceId,
                         type: 'raster',
                         source: sourceId,
-                        minzoom: z,
-                        maxzoom: (setName === 'region' || z === mapMaxZoom()) ? 24 : z + 1,
+                        minzoom: minz,
+                        maxzoom: maxz,
                         paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' }
                     });
                 });
@@ -3918,28 +3957,33 @@
             });
             const legacyRemoteLayers = [];
             const legacyCfg = getRemoteMapCfg();
-            if (legacyCfg) {
+            const rr = regionRemoteManifest;
+            const hasRegionRemote = !!(rr && rr.templates && rr.templates.length);
+            if (!deferRemote && legacyCfg) {
                 ensureRegionProtocol();
+                const remoteOverscale = mapLibreRemoteOverscale();
                 style.sources['legacy-remote'] = {
                     type: 'raster',
                     tiles: ['gai-osm://tile/{z}/{x}/{y}'],
-                    tileSize: 256,
+                    tileSize: 256 >> remoteOverscale,
                     minzoom: legacyCfg.minZ,
-                    maxzoom: legacyCfg.maxZ,
+                    maxzoom: Math.min(19, legacyCfg.maxZ + remoteOverscale),
                     bounds: [cov.west, cov.south, cov.east, cov.north]
                 };
+                // Если есть map-region z11–z12 (512px), удалённые тайлы z13+ рисуем
+                // поверх растянутого z12, но не перекрываем ими более чёткие z11–z12.
+                const legacyStartAppZ = hasRegionRemote ? Math.max(legacyCfg.minZ, 13) : legacyCfg.minZ;
                 legacyRemoteLayers.push({
                     id: 'legacy-remote',
                     type: 'raster',
                     source: 'legacy-remote',
-                    minzoom: legacyCfg.minZ,
+                    minzoom: legacyStartAppZ + MAPLIBRE_ZOOM_DELTA,
                     maxzoom: 24,
                     paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' }
                 });
             }
             const remoteRegionLayers = [];
-            const rr = regionRemoteManifest;
-            if (rr && rr.templates && rr.templates.length) {
+            if (!deferRemote && hasRegionRemote) {
                 ensureRegionProtocol();
                 const zooms = Object.keys(rr.ranges).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
                 const maxRz = zooms[zooms.length - 1];
@@ -3950,7 +3994,7 @@
                     style.sources[sourceId] = {
                         type: 'raster',
                         tiles: ['gai-region://tile/{z}/{x}/{y}'],
-                        tileSize: rr.tileSize || 256,
+                        tileSize: (rr.tileSize || 256) >> overscale,
                         minzoom: z,
                         maxzoom: z,
                         bounds: mapTileRangeToBounds(range, z)
@@ -3959,13 +4003,15 @@
                         id: sourceId,
                         type: 'raster',
                         source: sourceId,
-                        minzoom: z,
-                        maxzoom: z === maxRz ? 24 : z + 1,
+                        minzoom: z - overscale - 1,
+                        maxzoom: z === maxRz ? 24 : (z - overscale),
                         paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' }
                     });
                 });
             }
-            const remoteLayers = [...legacyRemoteLayers, ...remoteRegionLayers];
+            // z11–z12 пакета map-region снизу, удалённые z13+ поверх него: вне Сургута
+            // выше z12 не остаётся растянутого z12, а офлайн z12 остаётся фолбэком.
+            const remoteLayers = [...remoteRegionLayers, ...legacyRemoteLayers];
             if (remoteLayers.length) {
                 if (setLayerGroups.length > 1) {
                     // базовый регион z10 -> fallback OSM-источники -> пакет region (z11+) -> локальный Сургут
@@ -3978,8 +4024,47 @@
             } else {
                 setLayerGroups.forEach((group) => style.layers.push(...group));
             }
-            mapLibreStyleOfflineCache = style;
+            if (!deferRemote) mapLibreStyleOfflineCache = style;
             return JSON.parse(JSON.stringify(style));
+        }
+
+        function addMapLibreDeferredRemoteLayers(map, attempt) {
+            if (!map || !window.maplibregl) return;
+            const tries = attempt || 0;
+            if (typeof map.isStyleLoaded === 'function' && !map.isStyleLoaded()) {
+                if (tries < 8) {
+                    setTimeout(() => {
+                        if (mapLibre === map && mapLibreMode === 'offline') {
+                            addMapLibreDeferredRemoteLayers(map, tries + 1);
+                        }
+                    }, 250);
+                }
+                return;
+            }
+            const full = buildMapLibreOfflineStyle(state.mapMeta);
+            if (!full || !full.sources || !Array.isArray(full.layers)) return;
+            const isRemoteSourceId = (id) => id === 'legacy-remote' || String(id).startsWith('region-remote-');
+            for (const id of Object.keys(full.sources)) {
+                if (!isRemoteSourceId(id) || map.getSource(id)) continue;
+                try { map.addSource(id, full.sources[id]); } catch (err) { /* ignore */ }
+            }
+            const remoteLayerIds = new Set(full.layers
+                .filter((layer) => layer && (layer.id === 'legacy-remote' || String(layer.id).startsWith('region-remote-')))
+                .map((layer) => layer.id));
+            if (!remoteLayerIds.size) return;
+            let beforeId = null;
+            const firstRemoteIdx = full.layers.findIndex((layer) => layer && remoteLayerIds.has(layer.id));
+            for (let i = firstRemoteIdx + 1; i < full.layers.length; i++) {
+                const id = full.layers[i] && full.layers[i].id;
+                if (id && !remoteLayerIds.has(id)) { beforeId = id; break; }
+            }
+            for (const layer of full.layers) {
+                if (!layer || !remoteLayerIds.has(layer.id) || map.getLayer(layer.id)) continue;
+                try {
+                    if (beforeId && map.getLayer(beforeId)) map.addLayer(layer, beforeId);
+                    else map.addLayer(layer);
+                } catch (err) { /* ignore */ }
+            }
         }
 
         async function getMapLibreOnlineStyle() {
@@ -4050,7 +4135,7 @@
                 try { mapLibre.resize(); } catch (err) { /* ignore */ }
             }
             const center = mapLibre.getCenter();
-            const z = mapLibre.getZoom();
+            const z = mapLibreZoomToApp(mapLibre.getZoom());
             state.mapCenter = { lat: center.lat, lon: center.lng };
             state.mapZoom = z;
 
@@ -4099,7 +4184,7 @@
         function onMapLibreMove() {
             if (!mapLibre) return;
             const center = mapLibre.getCenter();
-            const z = mapLibre.getZoom();
+            const z = mapLibreZoomToApp(mapLibre.getZoom());
             state.mapCenter = { lat: center.lat, lon: center.lng };
             state.mapZoom = z;
             scheduleMapLibreUi();
@@ -4121,7 +4206,7 @@
             if (!useOnline) {
                 ensureRegionProtocol();
                 try { await loadRegionManifest(); } catch (err) { /* ignore */ }
-                style = buildMapLibreOfflineStyle(state.mapMeta);
+                style = buildMapLibreOfflineStyle(state.mapMeta, { deferRemote: true });
             }
             if (!style || !mapLibre) return;
             mapLibreMode = useOnline ? 'online' : 'offline';
@@ -4147,6 +4232,11 @@
                 }, 4500);
             } else {
                 scheduleMapLibreOfflineRetry();
+                // Сетевые слои добавляем после отрисовки локальной карты: недоступный
+                // источник не должен блокировать загрузку/перерисовку офлайн-карты.
+                setTimeout(() => {
+                    if (mapLibre && mapLibreMode === 'offline') addMapLibreDeferredRemoteLayers(mapLibre);
+                }, 400);
             }
             scheduleMapLibreUi();
         }
@@ -4177,7 +4267,7 @@
             }
             if (!useOnline) {
                 try { await loadRegionManifest(); } catch (err) { /* ignore */ }
-                style = buildMapLibreOfflineStyle(meta);
+                style = buildMapLibreOfflineStyle(meta, { deferRemote: true });
             }
             if (!style) throw new Error('map style unavailable');
             const z = Math.max(MAP_MIN_ZOOM, Math.min(mapMaxZoom(), Number(state.mapZoom) || mapDefaultZoom()));
@@ -4185,9 +4275,9 @@
                 container: mapLibreEl,
                 style,
                 center: [state.mapCenter.lon, state.mapCenter.lat],
-                zoom: z,
-                minZoom: MAP_MIN_ZOOM,
-                maxZoom: mapMaxZoom(),
+                zoom: appZoomToMapLibre(z),
+                minZoom: appZoomToMapLibre(MAP_MIN_ZOOM),
+                maxZoom: appZoomToMapLibre(mapMaxZoom()),
                 maxBounds: [[cov.west, cov.south], [cov.east, cov.north]],
                 attributionControl: false,
                 dragRotate: false,
@@ -4210,7 +4300,7 @@
                 const c = mapLibre.getCenter();
                 const w = mapViewport ? mapViewport.clientWidth : 0;
                 const h = mapViewport ? mapViewport.clientHeight : 0;
-                scheduleRegionPrefetch(mapLibre.getZoom(), { lat: c.lat, lon: c.lng }, w, h);
+                scheduleRegionPrefetch(mapLibreZoomToApp(mapLibre.getZoom()), { lat: c.lat, lon: c.lng }, w, h);
             });
             map.on('dragstart', () => { state.mapFollow = false; state.mapAutoZoomed = true; });
             map.on('zoomstart', () => { state.mapAutoZoomed = true; });
@@ -4221,7 +4311,7 @@
                     if (done) return;
                     done = true;
                     reject(new Error('maplibre load timeout'));
-                }, 3500);
+                }, 9000);
                 map.once('load', () => {
                     if (done) return;
                     done = true;
@@ -4231,7 +4321,8 @@
             });
             mapLibreLastW = 0;
             mapLibreLastH = 0;
-            scheduleRegionPrefetch(map.getZoom(), { lat: map.getCenter().lat, lon: map.getCenter().lng },
+            if (!useOnline) addMapLibreDeferredRemoteLayers(map);
+            scheduleRegionPrefetch(mapLibreZoomToApp(map.getZoom()), { lat: map.getCenter().lat, lon: map.getCenter().lng },
                 mapViewport ? mapViewport.clientWidth : 0, mapViewport ? mapViewport.clientHeight : 0);
             if (mapLibreMode === 'online') {
                 mapLibreOnlineCheckTimer = setTimeout(() => {
@@ -4294,9 +4385,9 @@
             const center = state.mapCenter;
             if (center && Number.isFinite(center.lat) && Number.isFinite(center.lon)) {
                 const mc = mapLibre.getCenter();
-                const mz = mapLibre.getZoom();
+                const mz = mapLibreZoomToApp(mapLibre.getZoom());
                 if (Math.abs(mc.lat - center.lat) > 1e-7 || Math.abs(mc.lng - center.lon) > 1e-7 || Math.abs(mz - z) > 1e-3) {
-                    mapLibre.jumpTo({ center: [center.lon, center.lat], zoom: z });
+                    mapLibre.jumpTo({ center: [center.lon, center.lat], zoom: appZoomToMapLibre(z) });
                 }
             }
             updateMapLibreUi();
@@ -4426,12 +4517,12 @@
         function zoomMapBy(delta, clientX, clientY) {
             if (!state.mapMeta || !state.mapMeta.coverage) return;
             if (mapLibre) {
-                const z0 = mapLibre.getZoom();
+                const z0 = mapLibreZoomToApp(mapLibre.getZoom());
                 const next = Math.max(MAP_MIN_ZOOM, Math.min(mapMaxZoom(), Math.round(z0) + delta));
                 if (Math.abs(next - z0) < 1e-4) return;
                 state.mapZoom = next;
                 state.mapAutoZoomed = true;
-                mapLibre.easeTo({ zoom: next, duration: 180 });
+                mapLibre.easeTo({ zoom: appZoomToMapLibre(next), duration: 180 });
                 return;
             }
             const next = clampMapZoom(state.mapZoom + delta);
@@ -4996,7 +5087,7 @@
         }
 
         // Построение текста по результату (с учётом текущей точности GPS)
-        function buildKmPresentation(result, acc) {
+        function buildKmPresentationBase(result, acc) {
             const accText = formatAccuracy(acc);
             const poor = acc > GEO_ACCURACY_WARN_M;
             const kmc = getContent('map.km', {}) || {};
@@ -5132,6 +5223,25 @@
                 uiKind: 'warn',
                 status: templates.noneStatus || '',
                 meta: fmt(templates.noneMeta || '', { gpsNote })
+            };
+        }
+
+        // Дописывает населённый пункт к строке статуса, если точка внутри него
+        function appendSettlementSuffix(statusText, settlement) {
+            if (!settlement || !settlement.name) return statusText;
+            const suffixTpl = getContent('map.km.settlementSuffix', '');
+            if (!suffixTpl) return statusText;
+            const suffix = fmt(String(suffixTpl), { settlement: settlement.name });
+            return suffix ? `${statusText}${suffix}` : statusText;
+        }
+
+        function buildKmPresentation(result, acc) {
+            const view = buildKmPresentationBase(result, acc);
+            if (!view || !result || !result.settlement) return view;
+            return {
+                uiKind: view.uiKind,
+                status: appendSettlementSuffix(view.status, result.settlement),
+                meta: view.meta
             };
         }
 
@@ -5290,6 +5400,45 @@
         // ------------------------------------------------------------------
         // Локальная офлайн-база км-столбов и автодорог (www/data/road_offline.json)
         // ------------------------------------------------------------------
+        // Офлайн-список населённых пунктов (www/data/settlements.json): точки с радиусом по типу
+        function parseSettlements(raw) {
+            const list = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.places) ? raw.places : []);
+            const meta = raw && !Array.isArray(raw) && raw.meta && typeof raw.meta === 'object' ? raw.meta : {};
+            const radii = meta.radii_m && typeof meta.radii_m === 'object' ? meta.radii_m : {};
+            const places = [];
+            for (const item of list) {
+                if (!Array.isArray(item) || item.length < 4) continue;
+                const lat = Number(item[0]);
+                const lon = Number(item[1]);
+                const name = String(item[2] || '').trim();
+                const type = String(item[3] || '').trim();
+                if (!Number.isFinite(lat) || !Number.isFinite(lon) || !name) continue;
+                const radius = Number(radii[type]);
+                places.push({
+                    lat,
+                    lon,
+                    name,
+                    type,
+                    radius: Number.isFinite(radius) && radius > 0 ? radius : 1000
+                });
+            }
+            return places;
+        }
+
+        // Ближайший населённый пункт, в радиусе которого находится точка (или null)
+        function findSettlement(db, lat, lon) {
+            if (!db || !Array.isArray(db.places) || !db.places.length) return null;
+            let best = null;
+            for (const place of db.places) {
+                const dist = haversineMeters(lat, lon, place.lat, place.lon);
+                if (!(dist <= place.radius)) continue;
+                if (!best || dist < best.dist) {
+                    best = { name: place.name, type: place.type, dist };
+                }
+            }
+            return best;
+        }
+
         function parseRoadDb(raw) {
             if (!raw || !Array.isArray(raw.milestones) || !Array.isArray(raw.roads)) {
                 throw new Error('Некорректный формат офлайн-базы дорог');
@@ -5405,8 +5554,17 @@
 
         function loadRoadDb() {
             if (roadDbPromise) return roadDbPromise;
-            roadDbPromise = fetchDataJson('road_offline.json')
-                .then(raw => parseRoadDb(raw))
+            const roadPromise = fetchDataJson('road_offline.json');
+            const placesPromise = fetchDataJson('settlements.json').catch(err => {
+                console.warn('Офлайн-список населённых пунктов недоступен:', err);
+                return null;
+            });
+            roadDbPromise = Promise.all([roadPromise, placesPromise])
+                .then(([raw, rawPlaces]) => {
+                    const db = parseRoadDb(raw);
+                    db.places = parseSettlements(rawPlaces);
+                    return db;
+                })
                 .catch(err => {
                     console.warn('Локальная база дорог недоступна:', err);
                     roadDbPromise = null;
@@ -5635,11 +5793,15 @@
             setKmState('loading', getContent('map.km.templates.loadingStatus', ''), getContent('map.km.templates.loadingLocalMeta', ''));
 
             let localRoadFallback = null;
+            let kmDbForSettlement = null;
             try {
                 // 1. Офлайн-first: локальная база
                 const db = await loadRoadDb();
                 if (seq !== kmSeq) return;
+                kmDbForSettlement = db;
                 const localResult = lookupLocalKm(db, lat, lon, acc, heading);
+                const localSettlement = findSettlement(db, lat, lon);
+                if (localResult && localSettlement) localResult.settlement = localSettlement;
                 if (seq !== kmSeq) return;
 
                 // Км-столб, интерполяция или км-трасса — достаточно, Overpass не нужен
@@ -5714,6 +5876,7 @@
                     result = localRoadFallback;
                 }
                 if (result && result !== localRoadFallback) result.source = 'overpass';
+                if (result && !result.settlement && localSettlement) result.settlement = localSettlement;
 
                 if (seq !== kmSeq) return;
                 writeKmCache(lat, lon, result);
@@ -5723,6 +5886,15 @@
                 if (seq !== kmSeq) return;
                 const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
                 const cached = readKmCache(lat, lon, true);
+                const attachSettlement = (r) => {
+                    if (r && !r.settlement && kmDbForSettlement) {
+                        const s = findSettlement(kmDbForSettlement, lat, lon);
+                        if (s) r.settlement = s;
+                    }
+                    return r;
+                };
+                attachSettlement(cached);
+                attachSettlement(localRoadFallback);
                 const kmTemplates = getContent('map.km.templates', {}) || {};
                 const accText = formatAccuracy(acc);
                 const lowAcc = acc > GEO_ACCURACY_WARN_M
@@ -5753,7 +5925,7 @@
         // ------------------------------------------------------------------
         // База знаний: версии, проверка обновлений, загрузка обновлений
         // ------------------------------------------------------------------
-        const KB_DATA_FILES = ['content.json', 'pdd.json', 'rights.json', 'fz.json', 'orders.json', 'road_offline.json'];
+        const KB_DATA_FILES = ['content.json', 'pdd.json', 'rights.json', 'fz.json', 'orders.json', 'road_offline.json', 'settlements.json'];
         const KB_IDB_NAME = 'gai-knowledge-base';
         const KB_IDB_STORE = 'kv';
         const KB_OVERRIDE_KEY = 'active-override';
@@ -5921,6 +6093,8 @@
                     return !!data.order && Array.isArray(data.chapters);
                 case 'road_offline.json':
                     return Array.isArray(data.milestones) && Array.isArray(data.roads);
+                case 'settlements.json':
+                    return Array.isArray(data.places) && data.places.length > 0;
                 default:
                     return false;
             }
