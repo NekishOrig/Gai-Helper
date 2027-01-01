@@ -925,6 +925,12 @@
     <script>
         'use strict';
 
+        // Отключаем восстановление позиции прокрутки браузером/WebView при
+        // переходах и перезагрузке — приложением управляет функция resetWindowScroll.
+        if ('scrollRestoration' in history) {
+            try { history.scrollRestoration = 'manual'; } catch (err) { /* ignore */ }
+        }
+
         // ------------------------------------------------------------------
         // Состояние приложения
         // ------------------------------------------------------------------
@@ -1244,12 +1250,89 @@
         // ------------------------------------------------------------------
         // Навигация между страницами
         // ------------------------------------------------------------------
+        // Сброс прокрутки должен быть мгновенным и срабатывать после перерисовки:
+        // на мобильных браузерах/WebView присвоение scrollTop до отрисовки нового
+        // экрана или во время инерции может игнорироваться/откатываться.
+        const scheduleScrollFrame = (typeof requestAnimationFrame === 'function')
+            ? (fn) => requestAnimationFrame(fn)
+            : (fn) => setTimeout(fn, 16);
+        const elementScrollResetTokens = new WeakMap();
+        let windowScrollResetToken = 0;
+
+        function setElementScrollZero(el) {
+            if (!el) return;
+            try { el.scrollTop = 0; el.scrollLeft = 0; } catch (err) { /* ignore */ }
+            try {
+                if (typeof el.scrollTo === 'function') {
+                    el.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+                }
+            } catch (err) {
+                try { if (typeof el.scrollTo === 'function') el.scrollTo(0, 0); } catch (err2) { /* ignore */ }
+            }
+        }
+
+        function resetElementScroll(el) {
+            if (!el) return;
+            const token = (elementScrollResetTokens.get(el) || 0) + 1;
+            elementScrollResetTokens.set(el, token);
+            setElementScrollZero(el);
+            scheduleScrollFrame(() => {
+                if (elementScrollResetTokens.get(el) !== token) return;
+                setElementScrollZero(el);
+                scheduleScrollFrame(() => {
+                    if (elementScrollResetTokens.get(el) !== token) return;
+                    setElementScrollZero(el);
+                });
+            });
+            setTimeout(() => {
+                if (elementScrollResetTokens.get(el) !== token) return;
+                setElementScrollZero(el);
+            }, 0);
+        }
+
+        function resetWindowScrollNow() {
+            const docEl = document.documentElement;
+            const body = document.body;
+            const scrollingEl = document.scrollingElement || docEl;
+            const prevBehavior = docEl ? docEl.style.scrollBehavior : '';
+            if (docEl) docEl.style.scrollBehavior = 'auto';
+            try {
+                try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch (err) { /* старые WebView */ }
+                try { window.scrollTo(0, 0); } catch (err) { /* ignore */ }
+                if (scrollingEl) {
+                    scrollingEl.scrollTop = 0;
+                    scrollingEl.scrollLeft = 0;
+                }
+                if (docEl) {
+                    docEl.scrollTop = 0;
+                    docEl.scrollLeft = 0;
+                }
+                if (body) {
+                    body.scrollTop = 0;
+                    body.scrollLeft = 0;
+                }
+            } catch (err) {
+                /* ignore */
+            } finally {
+                if (docEl) docEl.style.scrollBehavior = prevBehavior;
+            }
+        }
+
         function resetWindowScroll() {
-            const scrollingEl = document.scrollingElement || document.documentElement;
-            if (scrollingEl) scrollingEl.scrollTop = 0;
-            if (document.documentElement) document.documentElement.scrollTop = 0;
-            if (document.body) document.body.scrollTop = 0;
-            window.scrollTo(0, 0);
+            const token = ++windowScrollResetToken;
+            resetWindowScrollNow();
+            scheduleScrollFrame(() => {
+                if (token !== windowScrollResetToken) return;
+                resetWindowScrollNow();
+                scheduleScrollFrame(() => {
+                    if (token !== windowScrollResetToken) return;
+                    resetWindowScrollNow();
+                });
+            });
+            setTimeout(() => {
+                if (token !== windowScrollResetToken) return;
+                resetWindowScrollNow();
+            }, 0);
         }
         const PAGE_IDS = ['pdd', 'rights', 'fz', 'map', 'policy', 'orders'];
         function pageFromLocation() {
@@ -1813,12 +1896,6 @@
             modalArticleDesc.textContent = keepNumbersTogether(item.desc || '');
             modalTextHeader.innerHTML = opts.textHeader;
             modalArticleMainText.textContent = keepNumbersTogether(opts.mainText || '');
-            modalArticleMainText.scrollTop = 0;
-            modalArticleMainText.scrollLeft = 0;
-            if (modalScrollBody) {
-                modalScrollBody.scrollTop = 0;
-                modalScrollBody.scrollLeft = 0;
-            }
             state.textToCopy = opts.mainText || '';
 
             const fabulas = opts.fabulas || [];
@@ -1871,6 +1948,10 @@
             document.body.classList.add('overflow-hidden');
             if (isNativeMapActive()) syncNativeMapBounds(false);
             closeModalBtn.focus({ preventScroll: true });
+            // Сбрасываем внутреннюю прокрутку уже после показа модалки:
+            // пока контейнер скрыт (display:none), присвоение scrollTop в WebView игнорируется.
+            resetElementScroll(modalScrollBody);
+            resetElementScroll(modalArticleMainText);
             // Отдельная запись истории: системная/браузерная «Назад» закроет модалку
             if (!(history.state && history.state.modal)) {
                 try { history.pushState({ page: state.currentPage, modal: true }, '', '#' + state.currentPage); } catch (err) { /* ignore */ }
@@ -6486,12 +6567,9 @@
             }
             if (state.appInfo) updateAboutInfoView(state.appInfo);
             const aboutScrollBody = document.getElementById('aboutModalScrollBody');
-            if (aboutScrollBody) {
-                aboutScrollBody.scrollTop = 0;
-                aboutScrollBody.scrollLeft = 0;
-            }
             aboutModal.classList.remove('hidden');
             aboutModal.classList.add('flex');
+            resetElementScroll(aboutScrollBody);
             if (!state.appInfo) {
                 getAppInfo().then(info => updateAboutInfoView(info)).catch(() => {});
             }
@@ -7128,9 +7206,9 @@
             setTimeout(() => { copyAllFabulasBtn.innerHTML = original; }, 2000);
         });
 
-        searchInputPdd.addEventListener('input', renderPdd);
-        searchInputRights.addEventListener('input', renderRights);
-        searchInputFz.addEventListener('input', renderFz);
+        searchInputPdd.addEventListener('input', () => { renderPdd(); resetWindowScroll(); });
+        searchInputRights.addEventListener('input', () => { renderRights(); resetWindowScroll(); });
+        searchInputFz.addEventListener('input', () => { renderFz(); resetWindowScroll(); });
         // Поиск по приказу: debounce, чтобы не перерисовывать весь документ на каждый символ
         let orderSearchTimer = null;
         function cancelOrderRender() {
@@ -7144,6 +7222,7 @@
             orderSearchTimer = setTimeout(() => {
                 orderSearchTimer = null;
                 renderOrderDocument();
+                resetWindowScroll();
             }, 200);
         }
         if (searchInputOrders) searchInputOrders.addEventListener('input', scheduleOrderRender);
@@ -7204,6 +7283,7 @@
             if (searchInputOrders) searchInputOrders.value = '';
             renderOrderDocument();
             setActiveOrderChip('order-doc-top');
+            resetWindowScroll();
         }
         const resetOrdersBtn = document.getElementById('resetSearchOrders');
         if (resetOrdersBtn) resetOrdersBtn.addEventListener('click', clearOrderSearch);
@@ -7239,7 +7319,7 @@
                 try { history.scrollRestoration = 'manual'; } catch (err) { /* ignore */ }
             }
             const page = pageFromLocation();
-            applyPage(page, { instant: true, noScroll: true, skipGeo: true });
+            applyPage(page, { instant: true, skipGeo: true });
             try { history.replaceState({ page }, '', '#' + page); } catch (err) { /* ignore */ }
         }
         window.addEventListener('popstate', (event) => {
