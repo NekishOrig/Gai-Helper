@@ -1,5 +1,5 @@
 {
-  "version": "1.0.202701010522",
+  "version": "1.0.202701010651",
   "id": "surgut-250km-region",
   "title": "ХМАО-Югра, Сургут + 250 км — детальные тайлы региона",
   "format": "webp",
@@ -14,10 +14,16 @@
       "xMax": 1471,
       "yMin": 543,
       "yMax": 606
+    },
+    "12": {
+      "xMin": 2816,
+      "xMax": 2943,
+      "yMin": 1087,
+      "yMax": 1214
     }
   },
   "min_zoom": 11,
-  "max_zoom": 11,
+  "max_zoom": 12,
   "coverage": {
     "north_lat": 64.168107,
     "south_lat": 58.813742,
@@ -28,7 +34,7 @@
   "attribution": "© OpenStreetMap contributors (ODbL 1.0)",
   "license": "Open Database License (ODbL) 1.0",
   "generated": "2027-01-01",
-  "tiles_count": 4096,
-  "size_mb": 16.85,
+  "tiles_count": 20480,
+  "size_mb": 59.57,
   "note": "Пакет лежит отдельно от APK и подтягивается приложением из GitHub (raw.githubusercontent.com / jsDelivr) при наличии интернета с кэшированием на устройстве. Тайлы уже в Google-подобной палитре, перекраска не нужна. Тайлы Google Maps не используются."
 }
