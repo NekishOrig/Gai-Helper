@@ -835,6 +835,7 @@
                             <i class="fa-solid fa-copy"></i> <span data-content="shared.modal.copyAll"></span>
                         </button>
                     </div>
+                    <div id="modalFabulasGeoNote" class="hidden text-[11px] text-slate-500 dark:text-slate-400 mb-2 leading-snug"></div>
                     <div id="modalFabulas" class="space-y-2"></div>
                 </div>
 
@@ -955,6 +956,9 @@
             geoView: null,
             geoKind: 'loading',
             lastKnownGeo: null,
+            geoKmResult: null,
+            modalFabulasRaw: null,
+            modalFabulasSignature: '',
             mapMeta: null,
             mapZoom: 8,
             mapCenter: { lat: 61.25, lon: 73.43 },
@@ -1036,6 +1040,7 @@
         const modalFabulasSection = document.getElementById('modalFabulasSection');
         const modalMainTextSection = document.getElementById('modalMainTextSection');
         const modalFabulas = document.getElementById('modalFabulas');
+        const modalFabulasGeoNote = document.getElementById('modalFabulasGeoNote');
         const copyAllFabulasBtn = document.getElementById('copyAllFabulasBtn');
         const copyTextBtn = document.getElementById('copyTextBtn');
         const closeModalBtn = document.getElementById('closeModal');
@@ -1228,6 +1233,82 @@
 
         function fabulasToText(fabulas) {
             return fabulas.map(f => `${f.part}: ${f.fabula}`).join('\n\n');
+        }
+
+        // Автоподстановка км и названия а/д по текущему результату геопозиции.
+        // Плейсхолдеры, шаблоны и пометка настраиваются в данных (content.json → shared.modal.fabulaGeo).
+        // Если данных нет — плейсхолдеры остаются как есть.
+        function getFabulaGeoConfig() {
+            const cfg = getContent('shared.modal.fabulaGeo', null);
+            return cfg && typeof cfg === 'object' && !Array.isArray(cfg) ? cfg : {};
+        }
+
+        function formatFabulaKmValue(result, sub, cfg) {
+            if (!result) return '';
+            if (result.type !== 'milestone' && result.type !== 'interp' && result.type !== 'chainage') return '';
+            const km = Number(result.km);
+            if (!Number.isFinite(km) || km < 0) return '';
+            const decimalsCfg = (sub && sub.decimals) || {};
+            const rawDecimals = result.type === 'milestone' ? decimalsCfg.milestone : decimalsCfg.estimated;
+            const decimals = Number.isFinite(Number(rawDecimals)) ? Math.max(0, Math.min(3, Math.round(Number(rawDecimals)))) : 1;
+            const factor = Math.pow(10, decimals);
+            const rounded = Math.round(km * factor) / factor;
+            let kmText = rounded.toFixed(decimals);
+            const sep = typeof cfg.decimalSeparator === 'string' ? cfg.decimalSeparator : '.';
+            if (sep && sep !== '.') kmText = kmText.replace('.', sep);
+            if (sub && sub.trimTrailingZeros !== false && decimals > 0) {
+                const sepPattern = sep ? sep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : '\\.';
+                kmText = kmText.replace(new RegExp(sepPattern + '0+$'), '').replace(new RegExp(sepPattern + '$'), '');
+            }
+            const tpl = String((sub && sub.template) || '{km}');
+            return fmt(tpl, { km: kmText });
+        }
+
+        function formatFabulaRoadValue(result, sub, cfg) {
+            if (!result) return '';
+            const ref = result.roadRef || result.ref || '';
+            const name = roadNameAlias(ref, result.roadName || result.name || '');
+            if (!cleanRoadName(ref) && !cleanRoadName(name)) return '';
+            let label = resultRoadLabel(result).trim();
+            if (!label) return '';
+            const kmc = getContent('map.km', {}) || {};
+            const rf = kmc.roadFormat || {};
+            const fallbacks = [rf.noRoad, rf.roadFallback].map(s => String(s || '').trim()).filter(Boolean);
+            if (fallbacks.includes(label)) return '';
+            const pattern = sub && typeof sub.stripPrefixPattern === 'string' ? sub.stripPrefixPattern : '';
+            if (pattern) {
+                try { label = label.replace(new RegExp(pattern, 'i'), '').trim(); } catch (err) { /* некорректный шаблон в данных — оставляем как есть */ }
+            }
+            const tpl = String((sub && sub.template) || '{road}');
+            return fmt(tpl, { road: label });
+        }
+
+        function applyGeoToFabulaText(text) {
+            const raw = String(text || '');
+            if (!raw) return raw;
+            const cfg = getFabulaGeoConfig();
+            if (cfg.enabled === false) return raw;
+            const subs = Array.isArray(cfg.substitutions) ? cfg.substitutions : [];
+            const result = state.geoKmResult || null;
+            let out = raw;
+            for (const sub of subs) {
+                if (!sub || typeof sub.placeholder !== 'string' || !sub.placeholder) continue;
+                if (!out.includes(sub.placeholder)) continue;
+                let value = '';
+                if (sub.source === 'km') value = formatFabulaKmValue(result, sub, cfg);
+                else if (sub.source === 'road') value = formatFabulaRoadValue(result, sub, cfg);
+                if (value) out = out.split(sub.placeholder).join(value);
+            }
+            return out;
+        }
+
+        function resolveFabulaGeo(fabulas) {
+            const list = Array.isArray(fabulas) ? fabulas : [];
+            return list.map(f => {
+                const raw = String((f && f.fabula) || '');
+                const resolved = applyGeoToFabulaText(raw);
+                return { part: f && f.part, fabula: resolved, geoApplied: resolved !== raw };
+            });
         }
 
         // ------------------------------------------------------------------
@@ -1822,14 +1903,15 @@
             }).join('');
         }
 
-        function renderFabulas(fabulas) {
+        function renderFabulas(fabulas, openIndices) {
             if (!fabulas.length) return `<div class="text-xs text-slate-400">${escapeHtml(getContent('shared.modal.noFabula', ''))}</div>`;
             const openDefault = fabulas.length === 1;
             return fabulas.map((f, idx) => {
                 const panelId = `fabulaPanel${idx}`;
-                const expanded = openDefault ? 'true' : 'false';
-                const hiddenCls = openDefault ? '' : ' hidden';
-                const chevCls = openDefault ? ' rotate-180' : '';
+                const isOpen = openIndices instanceof Set ? openIndices.has(idx) : openDefault;
+                const expanded = isOpen ? 'true' : 'false';
+                const hiddenCls = isOpen ? '' : ' hidden';
+                const chevCls = isOpen ? ' rotate-180' : '';
                 return `<div class="fabula-item rounded-xl border border-blue-100 dark:border-slate-800 bg-white dark:bg-slate-950/40 overflow-hidden" data-fabula-index="${idx}">
                     <div class="flex items-center gap-1 px-2 py-1.5 bg-blue-50/60 dark:bg-slate-900/60">
                         <button type="button" class="fabula-toggle flex-1 min-w-0 flex items-center justify-between gap-2 text-left px-1.5 py-1 rounded-lg hover:bg-blue-100/60 dark:hover:bg-slate-800/60 transition" aria-expanded="${expanded}" aria-controls="${panelId}" data-fabula-index="${idx}">
@@ -1880,6 +1962,38 @@
             });
         }
 
+        function updateFabulasGeoNote(fabulas) {
+            if (!modalFabulasGeoNote) return;
+            const applied = (fabulas || []).some(f => f && f.geoApplied);
+            const cfg = getFabulaGeoConfig();
+            const note = typeof cfg.note === 'string' ? cfg.note.trim() : '';
+            if (applied && note) {
+                modalFabulasGeoNote.textContent = typographText(note);
+                modalFabulasGeoNote.classList.remove('hidden');
+            } else {
+                modalFabulasGeoNote.textContent = '';
+                modalFabulasGeoNote.classList.add('hidden');
+            }
+        }
+
+        function refreshOpenModalFabulasGeo() {
+            const rawFabulas = state.modalFabulasRaw;
+            if (!rawFabulas || !rawFabulas.length || !modalFabulasSection || modalFabulasSection.classList.contains('hidden')) return;
+            const fabulas = resolveFabulaGeo(rawFabulas);
+            const signature = fabulas.map(f => f.fabula).join('\u0001');
+            if (signature === state.modalFabulasSignature) return;
+            state.modalFabulasSignature = signature;
+            const openIndices = new Set();
+            modalFabulas.querySelectorAll('.fabula-toggle').forEach(btn => {
+                if (btn.getAttribute('aria-expanded') === 'true') openIndices.add(Number(btn.dataset.fabulaIndex));
+            });
+            if (!openIndices.size && fabulas.length === 1) openIndices.add(0);
+            modalFabulas.innerHTML = renderFabulas(fabulas, openIndices);
+            bindFabulaAccordion(fabulas);
+            state.textToCopyAll = fabulasToText(fabulas);
+            updateFabulasGeoNote(fabulas);
+        }
+
         function fillCommonModal(item, opts) {
             if (opts.idHtml !== undefined) {
                 modalArticleId.innerHTML = opts.idHtml;
@@ -1895,22 +2009,28 @@
             }
             modalArticleDesc.textContent = keepNumbersTogether(item.desc || '');
             modalTextHeader.innerHTML = opts.textHeader;
-            modalArticleMainText.textContent = keepNumbersTogether(opts.mainText || '');
-            state.textToCopy = opts.mainText || '';
+            const resolvedMainText = applyGeoToFabulaText(opts.mainText || '');
+            modalArticleMainText.textContent = keepNumbersTogether(resolvedMainText);
+            state.textToCopy = resolvedMainText;
 
-            const fabulas = opts.fabulas || [];
+            const rawFabulas = opts.fabulas || [];
+            const fabulas = resolveFabulaGeo(rawFabulas);
+            state.modalFabulasRaw = rawFabulas.length ? rawFabulas : null;
+            state.modalFabulasSignature = fabulas.map(f => f.fabula).join('\u0001');
             if (fabulas.length) {
                 modalFabulasSection.classList.remove('hidden');
                 modalMainTextSection.classList.add('hidden');
                 modalFabulas.innerHTML = renderFabulas(fabulas);
                 bindFabulaAccordion(fabulas);
                 state.textToCopyAll = fabulasToText(fabulas);
+                updateFabulasGeoNote(fabulas);
                 copyAllFabulasBtn.innerHTML = `<i class="fa-solid fa-copy"></i> ${escapeHtml(getContent('shared.modal.copyAll', ''))}`;
             } else {
                 modalFabulasSection.classList.add('hidden');
                 modalMainTextSection.classList.remove('hidden');
                 modalFabulas.innerHTML = '';
                 state.textToCopyAll = '';
+                updateFabulasGeoNote([]);
             }
 
             const sanctions = opts.sanctions || item.sanctions || [];
@@ -2272,6 +2392,9 @@
 
         function resetGeoOnError(reason) {
             state.geoPos = null;
+            state.geoKmResult = null;
+            state.modalFabulasRaw = null;
+            state.modalFabulasSignature = '';
             stopGeoAnimation();
             state.geoView = null;
             cancelKmLookup();
@@ -2791,12 +2914,12 @@
         }
 
         function computeNativeMapBounds() {
-            if (!mapViewport) return { visible: false };
-            if (state.currentPage !== 'map') return { visible: false };
+            if (!mapViewport) return { visible: false, pageVisible: false };
+            if (state.currentPage !== 'map') return { visible: false, pageVisible: false };
             const modalEl = document.getElementById('detailModal');
-            if (modalEl && !modalEl.classList.contains('hidden')) return { visible: false };
+            if (modalEl && !modalEl.classList.contains('hidden')) return { visible: false, pageVisible: false };
             const vp = mapViewport.getBoundingClientRect();
-            if (vp.width < 1 || vp.height < 1) return { visible: false };
+            if (vp.width < 1 || vp.height < 1) return { visible: false, pageVisible: false };
             const page = document.getElementById('pageMap');
             const header = page ? page.querySelector('header') : null;
             const nav = document.getElementById('bottomNav');
@@ -2809,9 +2932,15 @@
             const top = Math.max(vp.top, headerBottom);
             const right = Math.min(vp.right, winW);
             const bottom = Math.min(vp.bottom, navTop);
-            if (right - left < 2 || bottom - top < 2) return { visible: false };
+            const scrollY = (typeof window.scrollY === 'number')
+                ? window.scrollY
+                : ((document.documentElement && document.documentElement.scrollTop) || (document.body && document.body.scrollTop) || 0);
+            // Абсолютные координаты контейнера карты в документе: нативная сторона
+            // сама пересчитывает видимую рамку при каждом скролле WebView, не дожидаясь
+            // моста JS -> native (иначе карта «убегает» во время прокрутки/флинга).
             return {
-                visible: true,
+                visible: right - left >= 2 && bottom - top >= 2,
+                pageVisible: true,
                 x: left,
                 y: top,
                 width: right - left,
@@ -2819,7 +2948,16 @@
                 offsetX: vp.left - left,
                 offsetY: vp.top - top,
                 viewportW: vp.width,
-                viewportH: vp.height
+                viewportH: vp.height,
+                docTop: vp.top + scrollY,
+                vpLeft: vp.left,
+                vpWidth: vp.width,
+                vpHeight: vp.height,
+                clipLeft: 0,
+                clipTop: headerBottom,
+                clipRight: winW,
+                clipBottom: navTop,
+                scrollY: scrollY
             };
         }
 
@@ -3244,7 +3382,7 @@
 
         const REMOTE_STYLED_TILE_LIMIT = 400;
         const remoteStyledTiles = new Map();
-        const REMOTE_STYLED_CACHE = 'gai-map-styled-v1';
+        const REMOTE_STYLED_CACHE = 'gai-map-styled-v2';
         const REMOTE_STYLED_CACHE_LIMIT = 6000;
         let remoteStyledCachePuts = 0;
 
@@ -3336,8 +3474,8 @@
             } catch (err) { /* ignore */ }
         }
 
-        // Загружает удалённый тайл с перебором источников (OSM.de -> OSM.org ->
-        // CARTO Voyager и т.п.), перекрашивает при необходимости и кэширует
+        // Загружает удалённый тайл с перебором источников (OSM.de -> OSM.org),
+        // перекрашивает при необходимости и кэширует
         // готовый результат в Cache Storage. Возвращает { data, type }.
         async function fetchLegacyTileStyled(z, x, y) {
             const cfg = getRemoteMapCfg();
@@ -4777,6 +4915,9 @@
         }
         // Нативная View живёт поверх WebView, поэтому её позицию синхронизируем
         // со скроллом страницы, адресной строкой/вьюпортом и поворотом экрана.
+        // На Android/iOS базовую рамку пересчитывает сама нативная сторона по
+        // реальному scroll WebView (без задержки JS-моста), а события ниже
+        // обновляют геометрию после layout/scroll/resize.
         window.addEventListener('scroll', () => {
             if (isNativeMapActive()) syncNativeMapBounds(false);
         }, { passive: true });
@@ -4788,6 +4929,12 @@
             window.visualViewport.addEventListener('resize', () => scheduleNativeMapBounds(false));
             window.visualViewport.addEventListener('scroll', () => {
                 if (isNativeMapActive()) syncNativeMapBounds(false);
+            });
+        }
+        const pageMapEl = document.getElementById('pageMap');
+        if (pageMapEl) {
+            pageMapEl.addEventListener('animationend', () => {
+                if (isNativeMapActive()) syncNativeMapBounds(true);
             });
         }
         window.addEventListener('offline', () => {
@@ -5236,6 +5383,8 @@
         }
 
         function buildKmPresentation(result, acc) {
+            state.geoKmResult = result || null;
+            refreshOpenModalFabulasGeo();
             const view = buildKmPresentationBase(result, acc);
             if (!view || !result || !result.settlement) return view;
             return {
@@ -6836,6 +6985,7 @@
                 }
                 keysToRemove.forEach(key => localStorage.removeItem(key));
                 state.lastKnownGeo = null;
+                state.geoKmResult = null;
             } catch (err) {
                 ok = false;
             }
@@ -7667,7 +7817,7 @@
             try {
                 if (typeof caches !== 'undefined' && typeof caches.keys === 'function') {
                     caches.keys().then(keys => keys.forEach(key => {
-                        if (String(key).startsWith('gai-coap-') || String(key).startsWith('gai-map-tiles-')) caches.delete(key);
+                        if (String(key).startsWith('gai-coap-') || String(key).startsWith('gai-map-tiles-') || String(key).startsWith('gai-map-styled-')) caches.delete(key);
                     })).catch(() => {});
                 }
             } catch (err) { /* ignore */ }

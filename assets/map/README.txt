@@ -80,9 +80,8 @@
     тайлы папки map-region/ из GitHub (если есть в manifest), затем OSM Carto
     с tile.openstreetmap.de, OpenStreetMap Standard с tile.openstreetmap.org
     (оба перекрашиваются на устройстве в Google-подобную палитру: Android/iOS —
-    Bitmap/Core Graphics, web — canvas), а при их недоступности — CARTO
-    Voyager (a/b/c.basemaps.cartocdn.com, уже светлая палитра, без перекраски).
-    Готовые тайлы сохраняются в локальный кэш и далее показываются офлайн.
+    Bitmap/Core Graphics, web — canvas). Готовые тайлы сохраняются в локальный
+    кэш и далее показываются офлайн.
     При сборке тайлов (build_map_tiles.py / build_region_pack.py) используется
     локальный кэширующий прокси (scripts/vector_tile_proxy.py), чтобы не
     упираться в rate-limit OpenFreeMap. Тайлы Google Maps не используются.
