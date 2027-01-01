@@ -275,7 +275,7 @@ function buildSingleFile() {
 
   const tailwind = fs.readFileSync(path.join(WWW, 'assets', 'vendor', 'tailwind', 'tailwindcss.js'), 'utf8');
   const iconUri = dataUri(path.join(WWW, 'icons', 'icon-192.png'), 'image/png');
-  const mapUri = dataUri(path.join(WWW, 'assets', 'map', 'surgut-250km-googlelike.png'), 'image/png');
+  const mapUri = dataUri(path.join(WWW, 'assets', 'map', 'surgut-250km-googlelike@2x.webp'), 'image/webp');
 
   // Данные приложения
   const content = JSON.parse(fs.readFileSync(path.join(WWW, 'data', 'content.json'), 'utf8'));
@@ -312,7 +312,7 @@ function buildSingleFile() {
   html = html.replace(/<script src="\.\/assets\/vendor\/tailwind\/tailwindcss\.js"><\/script>/, () => `<script>\n${tailwind}\n</script>`);
   html = html.replace(/<link rel="stylesheet" href="\.\/assets\/vendor\/fontawesome\/css\/all\.min\.css">/, () => `<style>\n${faCss}\n</style>`);
   html = html.replace(/<link rel="stylesheet" href="\.\/styles\.css">/, () => `<style>\n${styles}\n</style>`);
-  html = html.split('./assets/map/surgut-250km-googlelike.png').join(mapUri);
+  html = html.split('./assets/map/surgut-250km-googlelike@2x.webp').join(mapUri);
   html = html.split('./icons/icon-192.png').join(iconUri);
 
   const shim = `<script id="gai-offline-data" type="application/json">${embedded}</script>
@@ -403,7 +403,7 @@ function writeReadme() {
 Ограничения GaiHelper-offline.html (single-file):
   • Работает по file:// без сервера и без интернета: встроены content.json, pdd.json,
     rights.json, fz.json, orders.json, road_offline.json, settlements.json, стили, Tailwind, Font Awesome (шрифты),
-    иконка и обзорная карта surgut-250km-googlelike.png (z8).
+    иконка и обзорная карта surgut-250km-googlelike@2x.webp (z8).
   • Детальные офлайн-тайлы карты z10–z17 (2245 файлов, ~36 МБ) НЕ встроены: файл был бы
     ~50+ МБ, что ненадёжно для Safari/Файлов на iOS. Карта показывает обзорную карту z8
     с панорамированием/масштабированием (на больших зумах — увеличенное изображение z8).

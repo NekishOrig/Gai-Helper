@@ -672,8 +672,8 @@ def main():
                         help='что пересобрать (по умолчанию всё)')
     parser.add_argument('--zooms', default='',
                         help='список зумов через запятую для частичной пересборки (например 11,12)')
-    parser.add_argument('--scale', type=int, choices=[1, 2], default=1,
-                        help='1 = обычные 256px PNG в tiles/, 2 = чёткие 512px WebP в tiles@2x/ для Android')
+    parser.add_argument('--scale', type=int, choices=[1, 2], default=2,
+                        help='2 = чёткие 512px WebP в tiles@2x/ (основной набор), 1 = устаревшие 256px PNG в tiles/')
     args = parser.parse_args()
     zoom_filter = None
     if args.zooms.strip():

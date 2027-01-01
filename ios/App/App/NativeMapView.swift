@@ -71,7 +71,7 @@ final class NativeMapView: UIView {
     private var overviewZoom = 8
     private var overviewWidth = 2048
     private var overviewHeight = 2048
-    private var overviewAsset = "public/assets/map/surgut-250km-googlelike.png"
+    private var overviewAsset = "public/assets/map/surgut-250km-googlelike@2x.webp"
     private var tileSets: [TileSet] = []
     private var tilePaths: [String: String] = [:]
     private var hdTilePaths: [String: String] = [:]
@@ -280,8 +280,8 @@ final class NativeMapView: UIView {
         }
         overviewWidth = Self.intValue(meta["width_px"]) ?? 2048
         overviewHeight = Self.intValue(meta["height_px"]) ?? 2048
-        var file = meta["file"] as? String ?? "surgut-250km-googlelike.png"
-        if file.isEmpty { file = "surgut-250km-googlelike.png" }
+        var file = meta["file"] as? String ?? "surgut-250km-googlelike@2x.webp"
+        if file.isEmpty { file = "surgut-250km-googlelike@2x.webp" }
         overviewAsset = toAssetPath("assets/map/" + file)
         if let hdFile = meta["file_2x"] as? String, !hdFile.isEmpty {
             let hdOverview = toAssetPath("assets/map/" + hdFile)
@@ -1383,7 +1383,9 @@ final class NativeMapView: UIView {
     /// доступный тайл-предок (если детального тайла нет в офлайн-наборе или он
     /// ещё не загрузился). Так вместо растянутого z10 подставляется z16/z15/...,
     /// а загрузка запрашивается только для самого детального существующего уровня.
-    private func drawBestTiles(_ targetLevel: Int) {
+    @discardableResult
+    private func drawBestTiles(_ targetLevel: Int) -> Bool {
+        var drawn = 0
         let scale = pow(2.0, Double(zoom - Float(targetLevel)))
         let cx = lonToX(lon, Float(targetLevel))
         let cy = latToY(lat, Float(targetLevel))
@@ -1393,7 +1395,7 @@ final class NativeMapView: UIView {
         let maxX = Int(floor((cx + halfW) / Double(tileSize)))
         let minY = Int(floor((cy - halfH) / Double(tileSize)))
         let maxY = Int(floor((cy + halfH) / Double(tileSize)))
-        if minX > maxX || minY > maxY { return }
+        if minX > maxX || minY > maxY { return false }
         let tileCss = CGFloat(Double(tileSize) * scale)
         // Не уходим глубже 8 уровней: иначе 256px тайл-предок даст < 1 px на суб-тайл.
         // При overscale выше maxZoom отталкиваемся от maxZoom, чтобы не потерять z10-фолбэк.
@@ -1458,6 +1460,7 @@ final class NativeMapView: UIView {
                 let delta = targetLevel - usedLevel
                 if delta == 0 {
                     tile.draw(in: dst)
+                    drawn += 1
                     continue
                 }
                 guard let cg = tile.cgImage else { continue }
@@ -1474,9 +1477,11 @@ final class NativeMapView: UIView {
                 )
                 guard let cropped = cg.cropping(to: crop) else { continue }
                 UIImage(cgImage: cropped, scale: tile.scale, orientation: tile.imageOrientation).draw(in: dst)
+                drawn += 1
             }
         }
         prefetchAround(targetLevel, minX: minX, maxX: maxX, minY: minY, maxY: maxY)
+        return drawn > 0
     }
 
     private func prefetchAround(_ targetLevel: Int, minX: Int, maxX: Int, minY: Int, maxY: Int) {
@@ -1502,10 +1507,10 @@ final class NativeMapView: UIView {
 
     private func drawMap(_ ctx: CGContext) {
         if !hasCoverage { return }
-        // Обзор всегда рисуем как подложку: пока грузятся/не загрузились тайлы
-        // нужного зума, пользователь видит карту, а не пустой фон.
-        let overviewDrawn = drawOverview(ctx)
+        // Обзорный слой z8 — только для малых зумов (z < 9). При z >= 9 под тайлами
+        // его не рисуем, иначе он просвечивает и накладывается на детальную карту.
         if zoom < 9 {
+            let overviewDrawn = drawOverview(ctx)
             if !overviewDrawn { drawBestTiles(10) }
             return
         }
@@ -1526,7 +1531,8 @@ final class NativeMapView: UIView {
             else { over = 0 }
             targetLevel = min(maxZoom + 2, targetLevel + over)
         }
-        drawBestTiles(targetLevel)
+        let anyTile = drawBestTiles(targetLevel)
+        if !anyTile { drawOverview(ctx) }
     }
 
     private func isMarkerOnScreen() -> Bool {

@@ -100,7 +100,7 @@ public class NativeMapView extends View {
     private int tileSize = 256;
     private int overviewZoom = 8;
     private int overviewWidth = 2048, overviewHeight = 2048;
-    private String overviewAsset = "public/assets/map/surgut-250km-googlelike.png";
+    private String overviewAsset = "public/assets/map/surgut-250km-googlelike@2x.webp";
     private String overviewHdAsset = null;
     private final List<TileSet> tileSets = new ArrayList<>();
     private final HashMap<String, String> tilePaths = new HashMap<>();
@@ -330,8 +330,8 @@ public class NativeMapView extends View {
         if (scale != null) overviewZoom = scale.optInt("zoom", 8);
         overviewWidth = meta.optInt("width_px", 2048);
         overviewHeight = meta.optInt("height_px", 2048);
-        String file = meta.optString("file", "surgut-250km-googlelike.png");
-        if (file == null || file.isEmpty()) file = "surgut-250km-googlelike.png";
+        String file = meta.optString("file", "surgut-250km-googlelike@2x.webp");
+        if (file == null || file.isEmpty()) file = "surgut-250km-googlelike@2x.webp";
         overviewAsset = toAssetPath("assets/map/" + file);
         String hdFile = meta.optString("file_2x", "");
         if (hdFile == null || hdFile.isEmpty()) {
@@ -1603,7 +1603,8 @@ public class NativeMapView extends View {
      * ещё не загрузился). Так вместо растянутого z10 подставляется z16/z15/...,
      * а загрузка запрашивается только для самого детального существующего уровня.
      */
-    private void drawBestTiles(Canvas canvas, int targetLevel) {
+    private boolean drawBestTiles(Canvas canvas, int targetLevel) {
+        int drawn = 0;
         double scale = Math.pow(2.0, zoom - targetLevel);
         double cx = lonToX(lon, targetLevel);
         double cy = latToY(lat, targetLevel);
@@ -1685,9 +1686,11 @@ public class NativeMapView extends View {
                 float top = (float) ((y * (double) tileSize - cy) * scale + viewportH / 2.0);
                 tileDst.set(left, top, left + tileCss, top + tileCss);
                 canvas.drawBitmap(bmp, tileSrc, tileDst, tilePaint);
+                drawn++;
             }
         }
         prefetchAround(targetLevel, minX, maxX, minY, maxY);
+        return drawn > 0;
     }
 
     /** Заранее подгружает кольцо тайлов вокруг видимой области (плавный пан/зум). */
@@ -1717,14 +1720,17 @@ public class NativeMapView extends View {
 
     private void drawMap(Canvas canvas) {
         if (!hasCoverage) return;
-        // Обзор всегда рисуем как подложку: пока грузятся/не загрузились тайлы
-        // нужного зума, пользователь видит карту, а не пустой фон.
-        boolean overviewDrawn = drawOverview(canvas);
+        // Обзорный слой z8 — только для малых зумов (z < 9). При z >= 9 под тайлами
+        // его не рисуем, иначе при загрузке/зуме/пане он просвечивает и накладывается
+        // на детальную карту. Если детальных тайлов ещё нет совсем — показываем обзор
+        // как временную заглушку до первой отрисовки тайлов.
         if (zoom < 9f) {
+            boolean overviewDrawn = drawOverview(canvas);
             if (!overviewDrawn) drawBestTiles(canvas, 10);
             return;
         }
-        drawBestTiles(canvas, currentTargetLevel());
+        boolean anyTile = drawBestTiles(canvas, currentTargetLevel());
+        if (!anyTile) drawOverview(canvas);
     }
 
     private boolean isMarkerOnScreen() {

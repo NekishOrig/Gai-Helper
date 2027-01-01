@@ -1,9 +1,9 @@
 {
   "id": "surgut-250km",
   "title": "ХМАО-Югра, Сургутский район + 250 км, г. Сургут",
-  "file": "surgut-250km-googlelike.png",
+  "file": "surgut-250km-googlelike@2x.webp",
   "file_2x": "surgut-250km-googlelike@2x.webp",
-  "format": "PNG",
+  "format": "WebP",
   "width_px": 2048,
   "height_px": 2048,
   "crs": "EPSG:3857 (Web Mercator)",
@@ -79,7 +79,7 @@
       {
         "name": "region",
         "title": "Регион Сургут +250 км, zoom 10 (офлайн)",
-        "path": "./assets/map/tiles/region/{z}/{x}/{y}.png",
+        "path": "./assets/map/tiles@2x/region/{z}/{x}/{y}.webp",
         "path_2x": "./assets/map/tiles@2x/region/{z}/{x}/{y}.webp",
         "source": "OpenFreeMap Bright (Google-подобное оформление), © OpenStreetMap contributors (ODbL 1.0)",
         "downloaded": "2026-12-31",
@@ -95,7 +95,7 @@
       {
         "name": "surgut",
         "title": "Сургут и окрестности, zoom 11–17 (офлайн)",
-        "path": "./assets/map/tiles/surgut/{z}/{x}/{y}.png",
+        "path": "./assets/map/tiles@2x/surgut/{z}/{x}/{y}.webp",
         "path_2x": "./assets/map/tiles@2x/surgut/{z}/{x}/{y}.webp",
         "source": "OpenFreeMap Bright (Google-подобное оформление), © OpenStreetMap contributors (ODbL 1.0)",
         "downloaded": "2026-12-31",

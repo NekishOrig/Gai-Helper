@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = 'gai-coap-v60';
+﻿const CACHE_NAME = 'gai-coap-v61';
 const CACHE_PREFIX = 'gai-coap-';
 const REMOTE_TILE_CACHE = 'gai-map-tiles-v3';
 const OLD_REMOTE_TILE_CACHES = ['gai-map-tiles-v1', 'gai-map-tiles-v2', 'gai-map-styled-v1'];
@@ -51,7 +51,6 @@ const assetsToCache = [
   './assets/vendor/fontawesome/webfonts/fa-v4compatibility.ttf',
   './assets/vendor/maplibre/maplibre-gl.js',
   './assets/vendor/maplibre/maplibre-gl.css',
-  './assets/map/surgut-250km-googlelike.png',
   './assets/map/surgut-250km-googlelike@2x.webp',
   './assets/map/style-bright-ru.json',
   './assets/map/map-meta.json',
@@ -62,15 +61,14 @@ const assetsToCache = [
 
 // Р›РѕРєР°Р»СЊРЅС‹Рµ РѕС„Р»Р°Р№РЅ-РїР°РєРµС‚С‹ С‚Р°Р№Р»РѕРІ (РґРёР°РїР°Р·РѕРЅС‹ СЃРѕРІРїР°РґР°СЋС‚ СЃ assets/map/map-meta.json).
 // РЎРѕР±РёСЂР°РµРј URL РїРѕ РґРёР°РїР°Р·РѕРЅР°Рј, С‡С‚РѕР±С‹ precache РїРѕРєСЂС‹РІР°Р» РІСЃСЋ РєР°СЂС‚Сѓ РѕС„Р»Р°Р№РЅ.
+// PNG-дубли 256px удалены: везде используются те же 512px WebP (@2x), что и в UI.
 const offlineTileSets = [
   {
-    path: './assets/map/tiles/region/{z}/{x}/{y}.png',
-    pathHd: './assets/map/tiles@2x/region/{z}/{x}/{y}.webp',
+    path: './assets/map/tiles@2x/region/{z}/{x}/{y}.webp',
     ranges: { '10': { xMin: 704, xMax: 735, yMin: 272, yMax: 303 } }
   },
   {
-    path: './assets/map/tiles/surgut/{z}/{x}/{y}.png',
-    pathHd: './assets/map/tiles@2x/surgut/{z}/{x}/{y}.webp',
+    path: './assets/map/tiles@2x/surgut/{z}/{x}/{y}.webp',
     ranges: {
       '11': { xMin: 1439, xMax: 1444, yMin: 578, yMax: 582 },
       '12': { xMin: 2879, xMax: 2887, yMin: 1156, yMax: 1164 },
