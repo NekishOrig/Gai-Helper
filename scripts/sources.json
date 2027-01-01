@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "note": "Источники для автоматической сверки данных приложения. Список можно расширять: checker обходит все записи и сравнивает контрольную сумму/редакцию страницы с scripts/checker_state.json.",
+  "httpTimeoutSeconds": 25,
+  "maxItems": 50,
+  "sources": [
+    {
+      "id": "koap-rf",
+      "name": "КоАП РФ",
+      "url": "https://www.consultant.ru/document/cons_doc_LAW_34661/",
+      "dataFiles": ["pdd.json", "rights.json"],
+      "kind": "consultant"
+    },
+    {
+      "id": "uk-rf",
+      "name": "УК РФ",
+      "url": "https://www.consultant.ru/document/cons_doc_LAW_10699/",
+      "dataFiles": ["pdd.json"],
+      "kind": "consultant"
+    },
+    {
+      "id": "fz-police",
+      "name": "ФЗ «О полиции»",
+      "url": "https://www.consultant.ru/document/cons_doc_LAW_110165/",
+      "dataFiles": ["fz.json"],
+      "kind": "consultant"
+    },
+    {
+      "id": "constitution-rf",
+      "name": "Конституция РФ",
+      "url": "https://www.consultant.ru/document/cons_doc_LAW_28399/",
+      "dataFiles": ["rights.json"],
+      "kind": "consultant"
+    },
+    {
+      "id": "order-mvd-264",
+      "name": "Приказ МВД России № 264",
+      "url": "https://www.consultant.ru/document/cons_doc_LAW_451297/",
+      "dataFiles": ["orders.json"],
+      "kind": "consultant"
+    }
+  ]
+}

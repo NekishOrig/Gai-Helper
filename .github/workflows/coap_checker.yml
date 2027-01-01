@@ -1,23 +1,39 @@
-# Ручная проверка целостности данных.
-# Автоматическое обновление КоАП пока не реализовано: scripts/checker.py отсутствует,
-# поэтому расписание (schedule) отключено, чтобы workflow не падал.
-# Секреты в workflow не используются; при доработке токены передавать только через secrets.*.
-name: AI CoAP Data Check (manual)
+# Автоматическая сверка данных Gai Helper с правовыми источниками.
+# Запускается по расписанию (раз в сутки, 04:20 UTC) и вручную из интерфейса GitHub.
+# Список источников: scripts/sources.json, состояние: scripts/checker_state.json,
+# результат для приложения: www/data/source_updates.json.
+# Уведомление пользователь получает внутри приложения (без Telegram и внешних каналов).
+# Секреты в workflow не используются; для пуша применяется встроенный secrets.GITHUB_TOKEN.
+name: AI CoAP Data Check
 
 on:
-  workflow_dispatch: # только ручной запуск из интерфейса GitHub
+  schedule:
+    - cron: '20 4 * * *' # ежедневно в 04:20 UTC (07:20 МСК)
+  workflow_dispatch: # ручной запуск из интерфейса GitHub
+
+permissions:
+  contents: write
+
+concurrency:
+  group: coap-checker
+  cancel-in-progress: false
 
 jobs:
-  validate-data:
+  validate-and-check:
     runs-on: ubuntu-latest
     steps:
       - name: Клонирование репозитория
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Настройка Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.10'
+
+      - name: Установка зависимостей checker
+        run: python -m pip install --quiet requests
 
       - name: Проверка JSON-файлов данных
         run: |
@@ -34,3 +50,35 @@ jobs:
               sys.exit(1)
           print('OK: www/data/*.json valid')
           PY
+
+      - name: Сверка источников
+        run: python scripts/checker.py
+
+      - name: Актуализация versions.json
+        run: node scripts/update_data_versions.js
+
+      - name: Проверка изменений
+        id: changes
+        run: |
+          if [ -n "$(git status --porcelain -- scripts/checker_state.json www/data/source_updates.json www/data/versions.json)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Валидация данных
+        run: node scripts/validate_data.js
+
+      - name: Коммит и пуш обновлений
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add scripts/checker_state.json www/data/source_updates.json www/data/versions.json
+          if git diff --cached --quiet; then
+            echo "Нет изменений для коммита"
+            exit 0
+          fi
+          git commit -m "Автосверка источников: обновлены состояние и уведомления"
+          git pull --rebase --autostash origin main
+          git push origin HEAD:main

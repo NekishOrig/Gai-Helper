@@ -865,53 +865,52 @@
     <!-- ========================================== -->
     <!-- НИЖНЯЯ ПАНЕЛЬ НАВИГАЦИИ                    -->
     <!-- ========================================== -->
-    <nav id="bottomNav" class="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-blue-100 dark:border-slate-800 px-3 sm:px-4 pt-2 shadow-2xl">
-        <div class="max-w-5xl mx-auto flex items-stretch justify-center gap-1 sm:gap-1.5">
-            <button type="button" id="navBtnPdd" onclick="switchPage('pdd')" class="nav-btn active flex-1 min-w-0 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-2 lg:px-2.5 py-2 rounded-2xl font-bold text-[10px] sm:text-xs whitespace-nowrap">
-                <i class="fa-solid fa-triangle-exclamation flex-shrink-0"></i>
-                <span class="md:hidden" data-content="nav.pdd.short"></span>
-                <span class="hidden md:inline" data-content="nav.pdd.long"></span>
-            </button>
-            <button type="button" id="navBtnRights" onclick="switchPage('rights')" class="nav-btn flex-1 min-w-0 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-2 lg:px-2.5 py-2 rounded-2xl font-bold text-[10px] sm:text-xs whitespace-nowrap">
-                <i class="fa-solid fa-user-shield flex-shrink-0"></i>
-                <span class="md:hidden" data-content="nav.rights.short"></span>
-                <span class="hidden md:inline" data-content="nav.rights.long"></span>
-            </button>
-            <button type="button" id="navBtnFz" onclick="switchPage('fz')" class="nav-btn flex-1 min-w-0 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-2 lg:px-2.5 py-2 rounded-2xl font-bold text-[10px] sm:text-xs whitespace-nowrap">
-                <i class="fa-solid fa-scale-balanced flex-shrink-0"></i>
-                <span class="md:hidden" data-content="nav.fz.short"></span>
-                <span class="hidden md:inline" data-content="nav.fz.long"></span>
-            </button>
-            <button type="button" id="navBtnMap" onclick="switchPage('map')" class="nav-btn flex-1 min-w-0 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-2 lg:px-2.5 py-2 rounded-2xl font-bold text-[10px] sm:text-xs whitespace-nowrap">
-                <i class="fa-solid fa-map-location-dot flex-shrink-0"></i>
-                <span class="md:hidden" data-content="nav.map.short"></span>
-                <span class="hidden md:inline" data-content="nav.map.long"></span>
-            </button>
-            <button type="button" id="navBtnPolicy" onclick="switchPage('policy')" class="nav-btn flex-[1.1] min-w-0 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-2 lg:px-2.5 py-2 rounded-2xl font-bold text-[10px] sm:text-xs whitespace-nowrap">
-                <i class="fa-solid fa-file-shield flex-shrink-0"></i>
-                <span class="md:hidden" data-content="nav.policy.short"></span>
-                <span class="hidden md:inline" data-content="nav.policy.long"></span>
-            </button>
-            <button type="button" id="navBtnFuel" onclick="switchPage('fuel')" class="nav-btn flex-1 min-w-0 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-2 lg:px-2.5 py-2 rounded-2xl font-bold text-[10px] sm:text-xs whitespace-nowrap">
-                <i class="fa-solid fa-gas-pump flex-shrink-0"></i>
-                <span class="md:hidden" data-content="nav.fuel.short"></span>
-                <span class="hidden md:inline" data-content="nav.fuel.long"></span>
-            </button>
-            <button type="button" id="navBtnOrders" onclick="switchPage('orders')" class="nav-btn flex-1 min-w-0 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-2 lg:px-2.5 py-2 rounded-2xl font-bold text-[10px] sm:text-xs whitespace-nowrap">
-                <i class="fa-solid fa-clipboard-list flex-shrink-0"></i>
-                <span class="md:hidden" data-content="nav.orders.short"></span>
-                <span class="hidden md:inline" data-content="nav.orders.long"></span>
-            </button>
+    <nav id="bottomNav" role="navigation" data-content-aria-label="nav.ariaLabel" class="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-blue-100 dark:border-slate-800 px-2 sm:px-4 pt-2 shadow-2xl">
+        <div class="max-w-xl mx-auto flex flex-col gap-1.5">
+            <!-- Верхний ряд: нормативная база и справочники -->
+            <div class="nav-row nav-row-top">
+                <button type="button" id="navBtnPdd" onclick="switchPage('pdd')" aria-current="page" data-content-aria-label="nav.pdd.long" data-content-title="nav.pdd.long" class="nav-btn active">
+                    <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                    <span data-content="nav.pdd.short"></span>
+                </button>
+                <button type="button" id="navBtnRights" onclick="switchPage('rights')" data-content-aria-label="nav.rights.long" data-content-title="nav.rights.long" class="nav-btn">
+                    <i class="fa-solid fa-user-shield" aria-hidden="true"></i>
+                    <span data-content="nav.rights.short"></span>
+                </button>
+                <button type="button" id="navBtnFz" onclick="switchPage('fz')" data-content-aria-label="nav.fz.long" data-content-title="nav.fz.long" class="nav-btn">
+                    <i class="fa-solid fa-scale-balanced" aria-hidden="true"></i>
+                    <span data-content="nav.fz.short"></span>
+                </button>
+                <button type="button" id="navBtnOrders" onclick="switchPage('orders')" data-content-aria-label="nav.orders.long" data-content-title="nav.orders.long" class="nav-btn">
+                    <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i>
+                    <span data-content="nav.orders.short"></span>
+                </button>
+            </div>
+            <!-- Нижний ряд: рабочие инструменты -->
+            <div class="nav-row nav-row-bottom">
+                <button type="button" id="navBtnMap" onclick="switchPage('map')" data-content-aria-label="nav.map.long" data-content-title="nav.map.long" class="nav-btn">
+                    <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i>
+                    <span data-content="nav.map.short"></span>
+                </button>
+                <button type="button" id="navBtnPolicy" onclick="switchPage('policy')" data-content-aria-label="nav.policy.long" data-content-title="nav.policy.long" class="nav-btn">
+                    <i class="fa-solid fa-file-shield" aria-hidden="true"></i>
+                    <span data-content="nav.policy.short"></span>
+                </button>
+                <button type="button" id="navBtnFuel" onclick="switchPage('fuel')" data-content-aria-label="nav.fuel.long" data-content-title="nav.fuel.long" class="nav-btn">
+                    <i class="fa-solid fa-gas-pump" aria-hidden="true"></i>
+                    <span data-content="nav.fuel.short"></span>
+                </button>
+            </div>
         </div>
     </nav>
 
     <!-- Уведомление об обновлении базы знаний (тексты — в content.json → updates.banner) -->
     <div id="kbUpdateBanner" class="hidden fixed left-3 right-3 sm:left-auto sm:right-5 sm:w-[26rem] rounded-2xl border border-sky-300/80 dark:border-sky-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-2xl p-3.5 sm:p-4"
-         style="bottom: calc(4.85rem + env(safe-area-inset-bottom, 0px)); z-index: 45;"
+         style="bottom: calc(7.85rem + env(safe-area-inset-bottom, 0px)); z-index: 45;"
          role="status" aria-live="polite">
         <div class="flex items-start gap-3">
             <div class="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-sky-300 border border-blue-100 dark:border-blue-900/60 flex items-center justify-center flex-shrink-0">
-                <i class="fa-solid fa-arrows-rotate text-sm"></i>
+                <i id="kbUpdateIcon" class="fa-solid fa-arrows-rotate text-sm"></i>
             </div>
             <div class="min-w-0 flex-1">
                 <p id="kbUpdateTitle" class="text-sm font-bold text-slate-900 dark:text-white leading-snug"></p>
@@ -1119,13 +1118,24 @@
             kbBannerMode: null,
             kbBannerVersion: '',
             kbUpdateBusy: false,
+            kbAutoAttemptVersion: '',
+            kbAutoFailedVersion: '',
+            kbReadyDismissedVersion: '',
+            sourceUpdates: null,
+            sourceUpdateUnseen: [],
+            sourceUpdateCurrent: null,
+            sourceUpdateCheckBusy: false,
             appInfo: null,
             appReleaseInfo: null,
             appReleaseBusy: false,
             appReleasePercent: 0,
             appReleaseCheckBusy: false,
             appReleaseCheckError: false,
-            appReleaseProgressBound: false
+            appReleaseProgressBound: false,
+            appReleaseDownloading: false,
+            appReleaseDownloadingVersion: '',
+            appReleaseDownloadedVersion: '',
+            appReleaseAutoFailedVersion: ''
         };
 
         // DOM-элементы
@@ -1583,7 +1593,11 @@
                 const show = id === page;
                 el.classList.toggle('hidden', !show);
                 el.classList.toggle('flex', show);
-                if (navEls[id]) navEls[id].classList.toggle('active', show);
+                if (navEls[id]) {
+                    navEls[id].classList.toggle('active', show);
+                    if (show) navEls[id].setAttribute('aria-current', 'page');
+                    else navEls[id].removeAttribute('aria-current');
+                }
             });
             if (!(opts && opts.noScroll)) {
                 resetWindowScroll();
@@ -6244,6 +6258,11 @@
         const APP_RELEASE_CHECK_TIMEOUT_MS = 8000;
         const APP_RELEASE_LAST_CHECK_KEY = 'gai_app_release_last_check_at';
         const APP_UPDATE_DISMISSED_KEY = 'gai_app_update_dismissed_version';
+        const APP_RELEASE_DOWNLOADED_KEY = 'gai_app_release_downloaded_version';
+        const SOURCE_UPDATES_SEEN_KEY = 'gai_source_updates_seen';
+        const SOURCE_UPDATES_LAST_CHECK_KEY = 'gai_source_updates_last_check_at';
+        const SOURCE_UPDATES_CHECK_TIMEOUT_MS = 8000;
+        const SOURCE_UPDATES_SEEN_LIMIT = 200;
         let swRegistration = null;
         let swControllerChangeMuteUntil = 0;
         let lastSwUpdateCheckAt = 0;
@@ -6464,6 +6483,42 @@
             const value = getContent('updates.about.' + key, fallback || '');
             return typeof value === 'string' ? value : (fallback || '');
         }
+        function getSourceUpdatesConfig() {
+            const cfg = getContent('updates.sourceUpdates', null);
+            return cfg && typeof cfg === 'object' && !Array.isArray(cfg) ? cfg : {};
+        }
+        function sourceUpdatesText(key, fallback) {
+            const value = getContent('updates.sourceUpdates.' + key, fallback || '');
+            return typeof value === 'string' ? value : (fallback || '');
+        }
+        function getSourceUpdatesUrl() {
+            const cfg = getSourceUpdatesConfig();
+            const raw = typeof cfg.manifestUrl === 'string' ? cfg.manifestUrl.trim() : '';
+            if (!raw) return '';
+            try {
+                const u = new URL(raw, location.href);
+                if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+                return u.href;
+            } catch (err) {
+                return '';
+            }
+        }
+        function getSourceUpdatesIntervalMs() {
+            const hours = Number(getSourceUpdatesConfig().checkIntervalHours);
+            if (!Number.isFinite(hours) || hours <= 0) return getUpdatesCheckIntervalMs();
+            return hours * 60 * 60 * 1000;
+        }
+        function formatSourceUpdateDate(value) {
+            const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (match) return `${match[3]}.${match[2]}.${match[1]}`;
+            return String(value || '');
+        }
+        function releaseBannerIsDownloaded(version) {
+            return !!version && state.appReleaseDownloadedVersion === version;
+        }
+        function releaseBannerIsDownloading(version) {
+            return !!version && state.appReleaseDownloading && state.appReleaseDownloadingVersion === version;
+        }
 
         function getCapacitorPlatform() {
             try {
@@ -6499,13 +6554,30 @@
             return typographText(fmt(releaseText('downloading'), { percent: p }));
         }
 
+        function updateReleaseBannerDownloadingUi() {
+            if (state.kbBannerMode !== 'release') return;
+            const version = state.kbBannerVersion;
+            if (!releaseBannerIsDownloading(version)) return;
+            const percent = Math.max(0, Math.min(100, Math.round(Number(state.appReleasePercent) || 0)));
+            const textEl = document.getElementById('kbUpdateText');
+            const actionLabel = document.getElementById('kbUpdateActionLabel');
+            if (textEl) {
+                textEl.textContent = typographText(fmt(releaseText('autoDownloadingText'), { version, percent }));
+            }
+            if (actionLabel) actionLabel.textContent = appReleaseDownloadingLabel(percent);
+        }
+
         function showUpdateBanner(mode, version) {
             const banner = document.getElementById('kbUpdateBanner');
             if (!banner) return;
             const isApp = mode === 'app';
             const isRelease = mode === 'release';
+            const isKbDownload = mode === 'kbDownload';
+            const isKbReady = mode === 'kbReady';
+            const isSource = mode === 'source';
             const titleEl = document.getElementById('kbUpdateTitle');
             const textEl = document.getElementById('kbUpdateText');
+            const iconEl = document.getElementById('kbUpdateIcon');
             const errorEl = document.getElementById('kbUpdateError');
             const actionLabel = document.getElementById('kbUpdateActionLabel');
             const laterLabel = document.getElementById('kbUpdateLaterLabel');
@@ -6513,13 +6585,52 @@
             const actionBtn = document.getElementById('kbUpdateActionBtn');
             const laterBtn = document.getElementById('kbUpdateLaterBtn');
             state.kbBannerMode = mode;
-            state.kbBannerVersion = version || '';
+            state.kbBannerVersion = mode === 'source' && state.sourceUpdateCurrent
+                ? String(state.sourceUpdateCurrent.id || '')
+                : (version || '');
             banner.dataset.mode = mode;
-            banner.dataset.version = version || '';
-            if (isRelease) {
+            banner.dataset.version = state.kbBannerVersion;
+            if (iconEl) {
+                const iconClass = isSource
+                    ? 'fa-solid fa-bell text-sm'
+                    : (isKbReady ? 'fa-solid fa-circle-check text-sm' : 'fa-solid fa-arrows-rotate text-sm');
+                iconEl.className = iconClass;
+            }
+            if (isSource) {
+                const item = state.sourceUpdateCurrent || {};
+                const total = Math.max(1, state.sourceUpdateUnseen.length);
+                if (titleEl) {
+                    const tpl = sourceUpdatesText('titleCounter');
+                    titleEl.textContent = typographText(tpl
+                        ? fmt(tpl, { index: 1, total })
+                        : sourceUpdatesText('title'));
+                }
+                if (textEl) {
+                    textEl.textContent = typographText(fmt(sourceUpdatesText('text'), {
+                        source: item.source || '',
+                        summary: item.summary || '',
+                        date: formatSourceUpdateDate(item.detectedAt || '')
+                    }));
+                }
+            } else if (isRelease) {
                 const currentVersion = state.appInfo && state.appInfo.version ? state.appInfo.version : '';
-                if (titleEl) titleEl.textContent = typographText(fmt(releaseText('availableTitle'), { version: version || '' }));
-                if (textEl) textEl.textContent = typographText(fmt(releaseText('availableText'), { current: currentVersion, version: version || '' }));
+                if (releaseBannerIsDownloaded(version)) {
+                    if (titleEl) titleEl.textContent = typographText(fmt(releaseText('downloadedTitle'), { version: version || '' }));
+                    if (textEl) textEl.textContent = typographText(releaseText('downloadedText'));
+                } else if (releaseBannerIsDownloading(version)) {
+                    const percent = Math.max(0, Math.min(100, Math.round(Number(state.appReleasePercent) || 0)));
+                    if (titleEl) titleEl.textContent = typographText(fmt(releaseText('availableTitle'), { version: version || '' }));
+                    if (textEl) textEl.textContent = typographText(fmt(releaseText('autoDownloadingText'), { version: version || '', percent }));
+                } else {
+                    if (titleEl) titleEl.textContent = typographText(fmt(releaseText('availableTitle'), { version: version || '' }));
+                    if (textEl) textEl.textContent = typographText(fmt(releaseText('availableText'), { current: currentVersion, version: version || '' }));
+                }
+            } else if (isKbDownload) {
+                if (titleEl) titleEl.textContent = typographText(bannerText('kbDownloadTitle'));
+                if (textEl) textEl.textContent = typographText(fmt(bannerText('kbDownloadText'), { version: version || '' }));
+            } else if (isKbReady) {
+                if (titleEl) titleEl.textContent = typographText(bannerText('kbReadyTitle'));
+                if (textEl) textEl.textContent = typographText(fmt(bannerText('kbReadyText'), { version: version || '' }));
             } else {
                 if (titleEl) titleEl.textContent = typographText(bannerText(isApp ? 'appTitle' : 'kbTitle'));
                 if (textEl) {
@@ -6529,32 +6640,57 @@
             }
             if (errorEl) { errorEl.textContent = ''; errorEl.classList.add('hidden'); }
             if (actionLabel) {
-                actionLabel.textContent = isRelease
-                    ? appReleaseActionLabel()
-                    : (isApp ? bannerText('reloadButton') : bannerText('updateButton'));
+                if (isSource) {
+                    actionLabel.textContent = sourceUpdatesText('openButton');
+                } else if (isRelease) {
+                    if (releaseBannerIsDownloaded(version)) {
+                        actionLabel.textContent = releaseText('installButton');
+                    } else if (releaseBannerIsDownloading(version)) {
+                        actionLabel.textContent = appReleaseDownloadingLabel(state.appReleasePercent);
+                    } else {
+                        actionLabel.textContent = appReleaseActionLabel();
+                    }
+                } else if (isKbDownload) {
+                    actionLabel.textContent = bannerText('updating');
+                } else if (isKbReady || isApp) {
+                    actionLabel.textContent = bannerText('reloadButton');
+                } else {
+                    actionLabel.textContent = bannerText('updateButton');
+                }
             }
-            if (laterLabel) laterLabel.textContent = bannerText('laterButton');
-            if (closeBtn) closeBtn.setAttribute('aria-label', bannerText('closeAria'));
-            if (actionBtn) actionBtn.disabled = false;
-            if (laterBtn) laterBtn.disabled = false;
+            if (laterLabel) laterLabel.textContent = isSource ? sourceUpdatesText('ackButton') : bannerText('laterButton');
+            if (closeBtn) closeBtn.setAttribute('aria-label', isSource ? sourceUpdatesText('closeAria') : bannerText('closeAria'));
+            if (actionBtn) actionBtn.disabled = isKbDownload || (isRelease && releaseBannerIsDownloading(version));
+            if (laterBtn) laterBtn.disabled = isKbDownload;
             banner.classList.remove('hidden');
         }
 
         function hideUpdateBanner() {
             const banner = document.getElementById('kbUpdateBanner');
             if (banner) banner.classList.add('hidden');
+            if (state.kbBannerMode === 'source') state.sourceUpdateCurrent = null;
             state.kbBannerMode = null;
             state.kbBannerVersion = '';
+            maybeShowSourceUpdateBanner();
         }
 
         function dismissUpdateBanner() {
             if (state.kbUpdateBusy || state.appReleaseBusy) return;
+            if (state.kbBannerMode === 'source') {
+                const current = state.sourceUpdateCurrent;
+                if (current && current.id) markSourceUpdateSeen(current.id);
+                state.sourceUpdateCurrent = null;
+                hideUpdateBanner();
+                return;
+            }
             if (state.kbBannerMode === 'kb' && state.kbBannerVersion) {
                 storageSet(KB_DISMISSED_KEY, state.kbBannerVersion);
             } else if (state.kbBannerMode === 'release' && state.kbBannerVersion) {
                 storageSet(APP_UPDATE_DISMISSED_KEY, state.kbBannerVersion);
             } else if (state.kbBannerMode === 'app') {
                 appUpdateDismissed = true;
+            } else if (state.kbBannerMode === 'kbReady' && state.kbBannerVersion) {
+                state.kbReadyDismissedVersion = state.kbBannerVersion;
             }
             hideUpdateBanner();
         }
@@ -6626,13 +6762,25 @@
                 const manifest = normalizeKbManifest(await response.json());
                 if (!manifest) return null;
                 if (compareVersions(manifest.version, effectiveKbVersion()) <= 0) {
-                    if (state.kbBannerMode === 'kb') hideUpdateBanner();
+                    if (state.kbBannerMode === 'kb' || state.kbBannerMode === 'kbDownload' || state.kbBannerMode === 'kbReady') {
+                        hideUpdateBanner();
+                    }
                     return manifest;
                 }
-                if (storageGet(KB_DISMISSED_KEY) === manifest.version) return manifest;
+                if (compareVersions(state.kbOverrideVersion, manifest.version) >= 0) return manifest;
                 state.kbRemoteManifest = manifest;
                 state.kbRemoteManifestUrl = manifestUrl;
-                if (!state.kbUpdateBusy) showUpdateBanner('kb', manifest.version);
+                const dismissed = storageGet(KB_DISMISSED_KEY) === manifest.version;
+                if (state.kbUpdateBusy) return manifest;
+                // Автоматическая фоновая загрузка: не требуем нажатия «Обновить».
+                // Ручная кнопка остаётся как запасной вариант при ошибке загрузки.
+                if (state.kbAutoFailedVersion !== manifest.version && state.kbAutoAttemptVersion !== manifest.version) {
+                    state.kbAutoAttemptVersion = manifest.version;
+                    if (!dismissed) showUpdateBanner('kbDownload', manifest.version);
+                    applyKnowledgeUpdate({ auto: true }).catch(() => {});
+                } else if (!dismissed) {
+                    showUpdateBanner('kb', manifest.version);
+                }
                 return manifest;
             } catch (err) {
                 // Офлайн или недоступный манифест: тихо пропускаем, работаем на встроенной базе.
@@ -6640,12 +6788,18 @@
             }
         }
 
-        async function applyKnowledgeUpdate() {
-            if (state.kbUpdateBusy) return;
+        async function applyKnowledgeUpdate(options) {
+            const auto = !!(options && options.auto);
+            if (state.kbUpdateBusy) return { status: 'busy' };
             const manifest = state.kbRemoteManifest;
             const manifestUrl = state.kbRemoteManifestUrl;
-            if (!manifest || !manifestUrl) return;
-            setKbBannerBusy(true);
+            if (!manifest || !manifestUrl) return { status: 'no_update' };
+            state.kbUpdateBusy = true;
+            if (!auto) {
+                setKbBannerBusy(true);
+            } else if (state.kbBannerMode === 'kbDownload' || state.kbBannerMode === 'kb') {
+                showUpdateBanner('kbDownload', manifest.version);
+            }
             const errorEl = document.getElementById('kbUpdateError');
             if (errorEl) { errorEl.textContent = ''; errorEl.classList.add('hidden'); }
             try {
@@ -6690,11 +6844,35 @@
                     sourceUrl: manifestUrl,
                     files
                 });
+                state.kbOverrideVersion = manifest.version;
+                state.kbOverrides = files;
+                state.kbRemoteManifest = null;
+                state.kbRemoteManifestUrl = '';
+                state.kbUpdateBusy = false;
+                if (auto) {
+                    // Не перезагружаем страницу посреди работы: override уже сохранён
+                    // в IndexedDB и применится при следующем запуске, а баннер предлагает
+                    // перезагрузиться сразу. Ручной клик по «Обновить» по-прежнему
+                    // перезагружает приложение сразу.
+                    const higherPriority = state.kbBannerMode === 'release' || state.kbBannerMode === 'app';
+                    const kbDismissed = storageGet(KB_DISMISSED_KEY) === manifest.version;
+                    if (!higherPriority && !kbDismissed && state.kbReadyDismissedVersion !== manifest.version) {
+                        showUpdateBanner('kbReady', manifest.version);
+                    }
+                    return { status: 'downloaded', version: manifest.version };
+                }
                 location.reload();
+                return { status: 'reloading' };
             } catch (err) {
                 console.warn('Не удалось применить обновление базы знаний:', err && err.message ? err.message : err);
-                setKbBannerBusy(false);
-                showKbUpdateError(bannerText('errorText'));
+                state.kbUpdateBusy = false;
+                if (auto) state.kbAutoFailedVersion = manifest.version;
+                if (!auto || state.kbBannerMode === 'kbDownload' || state.kbBannerMode === 'kb') {
+                    if (state.kbRemoteManifest) showUpdateBanner('kb', manifest.version);
+                    setKbBannerBusy(false);
+                    showKbUpdateError(bannerText('errorText'));
+                }
+                return { status: 'error' };
             }
         }
 
@@ -6704,12 +6882,16 @@
             const closeBtn = document.getElementById('kbUpdateCloseBtn');
             if (actionBtn) {
                 actionBtn.addEventListener('click', () => {
-                    if (state.kbBannerMode === 'app') {
+                    if (state.kbBannerMode === 'app' || state.kbBannerMode === 'kbReady') {
                         location.reload();
                         return;
                     }
                     if (state.kbBannerMode === 'kb') {
                         applyKnowledgeUpdate();
+                        return;
+                    }
+                    if (state.kbBannerMode === 'source') {
+                        handleSourceUpdateOpen();
                         return;
                     }
                     if (state.kbBannerMode === 'release') startAppReleaseUpdate();
@@ -6741,6 +6923,134 @@
             checkForKnowledgeUpdate({ force: force === true, ignoreInterval });
             checkServiceWorkerUpdate(force === true || ignoreInterval);
             if (!opts.skipAppRelease) checkForAppReleaseUpdate({ force: force === true, ignoreInterval });
+            if (!opts.skipSourceUpdates) checkForSourceUpdates({ force: force === true, ignoreInterval });
+        }
+
+        // ------------------------------------------------------------------
+        // Уведомления об изменениях правовых источников (www/data/source_updates.json)
+        // ------------------------------------------------------------------
+        function getSourceUpdatesSeenIds() {
+            try {
+                const raw = storageGet(SOURCE_UPDATES_SEEN_KEY);
+                if (!raw) return [];
+                const parsed = JSON.parse(raw);
+                return Array.isArray(parsed) ? parsed.filter(id => typeof id === 'string' && id) : [];
+            } catch (err) {
+                return [];
+            }
+        }
+        function saveSourceUpdatesSeenIds(ids) {
+            const unique = Array.from(new Set((ids || []).filter(id => typeof id === 'string' && id)));
+            storageSet(SOURCE_UPDATES_SEEN_KEY, JSON.stringify(unique.slice(-SOURCE_UPDATES_SEEN_LIMIT)));
+        }
+        function markSourceUpdateSeen(id) {
+            if (!id) return;
+            const ids = getSourceUpdatesSeenIds().filter(x => x !== id);
+            ids.push(id);
+            saveSourceUpdatesSeenIds(ids);
+            state.sourceUpdateUnseen = (state.sourceUpdateUnseen || []).filter(item => item.id !== id);
+        }
+        function normalizeSourceUpdateItem(item) {
+            if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+            const id = typeof item.id === 'string' ? item.id.trim() : '';
+            const source = typeof item.source === 'string' ? item.source.trim() : '';
+            const summary = typeof item.summary === 'string' ? item.summary.trim() : '';
+            const detectedAt = typeof item.detectedAt === 'string' ? item.detectedAt.trim() : '';
+            const urlRaw = typeof item.url === 'string' ? item.url.trim() : '';
+            const status = typeof item.status === 'string' ? item.status.trim() : '';
+            if (!id || !source || !summary || !detectedAt || !urlRaw) return null;
+            let url = '';
+            try {
+                const parsed = new URL(urlRaw);
+                if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+                url = parsed.href;
+            } catch (err) {
+                return null;
+            }
+            if (status && status !== 'new') return null;
+            return { id, source, summary, detectedAt, url, status: status || 'new' };
+        }
+        function normalizeSourceUpdatesPayload(payload) {
+            if (!payload || typeof payload !== 'object' || !Array.isArray(payload.items)) return [];
+            const items = [];
+            const ids = new Set();
+            for (const raw of payload.items) {
+                const item = normalizeSourceUpdateItem(raw);
+                if (!item || ids.has(item.id)) continue;
+                ids.add(item.id);
+                items.push(item);
+            }
+            items.sort((a, b) => String(b.detectedAt).localeCompare(String(a.detectedAt)));
+            return items;
+        }
+        function maybeShowSourceUpdateBanner() {
+            const unseen = state.sourceUpdateUnseen || [];
+            if (!unseen.length) {
+                if (state.kbBannerMode === 'source') {
+                    state.sourceUpdateCurrent = null;
+                    hideUpdateBanner();
+                }
+                return;
+            }
+            if (state.kbBannerMode && state.kbBannerMode !== 'source') return;
+            if (state.kbUpdateBusy || state.appReleaseBusy) return;
+            if (state.kbBannerMode === 'source' && state.sourceUpdateCurrent) {
+                const still = unseen.find(item => item.id === state.sourceUpdateCurrent.id);
+                if (still) return;
+            }
+            const item = unseen[0];
+            state.sourceUpdateCurrent = item;
+            showUpdateBanner('source', item.id);
+        }
+        function handleSourceUpdateOpen() {
+            const item = state.sourceUpdateCurrent;
+            if (!item) return;
+            if (item.url) {
+                try { openExternalUrl(item.url); } catch (err) { /* ignore */ }
+            }
+            if (item.id) markSourceUpdateSeen(item.id);
+            state.sourceUpdateCurrent = null;
+            hideUpdateBanner();
+        }
+        async function checkForSourceUpdates(options) {
+            const opts = options || {};
+            if (!opts.force && typeof navigator !== 'undefined' && navigator.onLine === false) return null;
+            const url = getSourceUpdatesUrl();
+            if (!url || state.sourceUpdateCheckBusy) return null;
+            const now = Date.now();
+            if (!opts.force && !opts.ignoreInterval) {
+                const last = Number(storageGet(SOURCE_UPDATES_LAST_CHECK_KEY) || 0);
+                if (Number.isFinite(last) && last > 0 && now - last < getSourceUpdatesIntervalMs()) return null;
+            }
+            storageSet(SOURCE_UPDATES_LAST_CHECK_KEY, String(now));
+            state.sourceUpdateCheckBusy = true;
+            try {
+                const response = await fetchKbWithTimeout(
+                    url,
+                    { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' },
+                    SOURCE_UPDATES_CHECK_TIMEOUT_MS
+                );
+                if (!response || !response.ok) return null;
+                const items = normalizeSourceUpdatesPayload(await response.json());
+                state.sourceUpdates = items;
+                const seen = new Set(getSourceUpdatesSeenIds());
+                const unseen = items.filter(item => item.status === 'new' && !seen.has(item.id));
+                state.sourceUpdateUnseen = unseen;
+                if (!unseen.length) {
+                    if (state.kbBannerMode === 'source') {
+                        state.sourceUpdateCurrent = null;
+                        hideUpdateBanner();
+                    }
+                    return [];
+                }
+                maybeShowSourceUpdateBanner();
+                return unseen;
+            } catch (err) {
+                // Офлайн или недоступный файл: тихо пропускаем, приложение работает офлайн.
+                return null;
+            } finally {
+                state.sourceUpdateCheckBusy = false;
+            }
         }
 
         // ------------------------------------------------------------------
@@ -6882,24 +7192,78 @@
             state.appReleaseProgressBound = true;
             try {
                 const handle = plugin.addListener('downloadProgress', (event) => {
-                    if (!state.appReleaseBusy) return;
+                    if (!state.appReleaseBusy && !state.appReleaseDownloading) return;
                     const data = event || {};
                     let percent = Number(data.percent);
-                    if (!Number.isFinite(percent)) {
+                    if (!Number.isFinite(percent) || percent < 0) {
                         const loaded = Number(data.loaded);
                         const total = Number(data.total);
                         percent = total > 0 ? (loaded / total) * 100 : 0;
                     }
                     percent = Math.max(0, Math.min(100, Math.round(percent)));
                     state.appReleasePercent = percent;
+                    if (state.appReleaseDownloading) updateReleaseBannerDownloadingUi();
                     const actionLabel = document.getElementById('kbUpdateActionLabel');
-                    if (actionLabel && state.kbBannerMode === 'release' && state.appReleaseBusy) {
+                    if (actionLabel && state.kbBannerMode === 'release' && state.appReleaseBusy && !state.appReleaseDownloading) {
                         actionLabel.textContent = appReleaseDownloadingLabel(percent);
                     }
                 });
                 if (handle && typeof handle.catch === 'function') handle.catch(() => {});
             } catch (err) {
                 state.appReleaseProgressBound = false;
+            }
+        }
+
+        function canAutoDownloadApk() {
+            const plugin = getAppUpdatePlugin();
+            return isAndroidNative()
+                && !!plugin
+                && typeof plugin.download === 'function'
+                && typeof plugin.install === 'function';
+        }
+
+        async function autoDownloadAppRelease(release) {
+            const version = release && release.version;
+            if (!version || !release.assetUrl || !release.assetName) return { status: 'skip' };
+            if (!canAutoDownloadApk()) return { status: 'unsupported' };
+            if (state.appReleaseDownloading || state.appReleaseBusy) return { status: 'busy' };
+            if (state.appReleaseDownloadedVersion === version) return { status: 'downloaded' };
+            if (state.appReleaseAutoFailedVersion === version) return { status: 'failed' };
+            const plugin = getAppUpdatePlugin();
+            ensureAppReleaseProgressListener(plugin);
+            state.appReleaseDownloading = true;
+            state.appReleaseDownloadingVersion = version;
+            state.appReleasePercent = 0;
+            if (state.kbBannerMode === 'release' && state.kbBannerVersion === version) {
+                showUpdateBanner('release', version);
+            }
+            try {
+                const result = await plugin.download({
+                    url: release.assetUrl,
+                    fileName: release.assetName
+                });
+                state.appReleaseDownloading = false;
+                state.appReleaseDownloadingVersion = '';
+                if (result && result.status === 'downloaded') {
+                    state.appReleaseDownloadedVersion = version;
+                    storageSet(APP_RELEASE_DOWNLOADED_KEY, version);
+                    if (state.appReleaseInfo && state.appReleaseInfo.version === version
+                        && state.kbBannerMode === 'release' && state.kbBannerVersion === version) {
+                        showUpdateBanner('release', version);
+                    }
+                    return result;
+                }
+                throw new Error('download status ' + (result && result.status));
+            } catch (err) {
+                console.warn('Фоновая загрузка обновления приложения не удалась:', err && err.message ? err.message : err);
+                state.appReleaseDownloading = false;
+                state.appReleaseDownloadingVersion = '';
+                state.appReleaseAutoFailedVersion = version;
+                if (state.appReleaseInfo && state.appReleaseInfo.version === version
+                    && state.kbBannerMode === 'release' && state.kbBannerVersion === version) {
+                    showUpdateBanner('release', version);
+                }
+                return { status: 'error' };
             }
         }
 
@@ -6939,6 +7303,8 @@
                 const info = await getAppInfo();
                 if (compareVersions(version, info.version) <= 0) {
                     state.appReleaseInfo = null;
+                    state.appReleaseDownloadedVersion = '';
+                    if (storageGet(APP_RELEASE_DOWNLOADED_KEY)) storageSet(APP_RELEASE_DOWNLOADED_KEY, '');
                     if (state.kbBannerMode === 'release' && !state.appReleaseBusy) hideUpdateBanner();
                     return null;
                 }
@@ -6967,12 +7333,24 @@
                     assetName
                 };
                 state.appReleaseInfo = release;
+                const storedDownloaded = storageGet(APP_RELEASE_DOWNLOADED_KEY) || '';
+                if (storedDownloaded === version) {
+                    state.appReleaseDownloadedVersion = version;
+                } else if (state.appReleaseDownloadedVersion !== version) {
+                    state.appReleaseDownloadedVersion = '';
+                }
                 const dismissedVersion = storageGet(APP_UPDATE_DISMISSED_KEY) || '';
                 const canShow = force || dismissedVersion !== version;
                 if (canShow && !state.appReleaseBusy) {
-                    if (force || !state.kbBannerMode || state.kbBannerMode === 'release') {
+                    if (force || !state.kbBannerMode || state.kbBannerMode === 'release' || state.kbBannerMode === 'source') {
                         showUpdateBanner('release', version);
                     }
+                }
+                // Автоматическая фоновая загрузка APK только на Android (на веб-версии
+                // и iOS установка APK не требуется), установка — по кнопке пользователя.
+                if (isAndroidNative() && assetUrl && assetName && state.appReleaseDownloadedVersion !== version
+                    && state.appReleaseAutoFailedVersion !== version) {
+                    autoDownloadAppRelease(release).catch(() => {});
                 }
                 return release;
             } catch (err) {
@@ -6981,11 +7359,64 @@
             }
         }
 
+        async function installDownloadedAppRelease(release) {
+            const plugin = getAppUpdatePlugin();
+            const version = release && release.version ? release.version : '';
+            if (!plugin || !release || !release.assetUrl || !release.assetName) return { status: 'unsupported' };
+            const errorEl = document.getElementById('kbUpdateError');
+            if (errorEl) { errorEl.textContent = ''; errorEl.classList.add('hidden'); }
+            state.appReleaseBusy = true;
+            const actionBtn = document.getElementById('kbUpdateActionBtn');
+            const laterBtn = document.getElementById('kbUpdateLaterBtn');
+            if (actionBtn) actionBtn.disabled = true;
+            if (laterBtn) laterBtn.disabled = true;
+            try {
+                const result = await plugin.install({
+                    url: release.assetUrl,
+                    fileName: release.assetName
+                });
+                const status = result && result.status;
+                state.appReleaseBusy = false;
+                if (status === 'installer_opened') {
+                    hideUpdateBanner();
+                    return result;
+                }
+                if (status === 'permission_required') {
+                    if (state.kbBannerMode === 'release') showUpdateBanner('release', version);
+                    showKbUpdateError(releaseText('permissionRequired'));
+                    return result;
+                }
+                if (status === 'not_downloaded') {
+                    // Кэш APK мог быть очищен системой — сбрасываем флаг и скачиваем заново.
+                    state.appReleaseDownloadedVersion = '';
+                    storageSet(APP_RELEASE_DOWNLOADED_KEY, '');
+                    state.appReleaseAutoFailedVersion = '';
+                    if (state.kbBannerMode === 'release') showUpdateBanner('release', version);
+                    return startAppReleaseUpdate();
+                }
+                if (state.kbBannerMode === 'release') showUpdateBanner('release', version);
+                await openExternalUrl(release.htmlUrl);
+                hideUpdateBanner();
+                return result || { status: 'unsupported' };
+            } catch (err) {
+                state.appReleaseBusy = false;
+                if (state.kbBannerMode === 'release') showUpdateBanner('release', version);
+                showKbUpdateError(releaseText('downloadError'));
+                return { status: 'error' };
+            }
+        }
+
         async function startAppReleaseUpdate() {
             const release = state.appReleaseInfo;
             if (!release || !release.version) return { status: 'no_release' };
             if (state.appReleaseBusy) return { status: 'busy' };
+            if (state.appReleaseDownloading) return { status: 'downloading' };
             const plugin = getAppUpdatePlugin();
+            if (isAndroidNative() && plugin && typeof plugin.install === 'function'
+                && state.appReleaseDownloadedVersion === release.version
+                && release.assetUrl && release.assetName) {
+                return installDownloadedAppRelease(release);
+            }
             const canDirectInstall = isAndroidNative()
                 && plugin
                 && typeof plugin.downloadAndInstall === 'function'
@@ -7003,12 +7434,17 @@
                     });
                     const status = result && result.status;
                     if (status === 'installer_opened') {
+                        state.appReleaseDownloadedVersion = release.version;
+                        storageSet(APP_RELEASE_DOWNLOADED_KEY, release.version);
                         setAppReleaseBannerBusy(false, 100);
                         hideUpdateBanner();
                         return result;
                     }
                     if (status === 'permission_required') {
-                        setAppReleaseBannerBusy(false);
+                        state.appReleaseDownloadedVersion = release.version;
+                        storageSet(APP_RELEASE_DOWNLOADED_KEY, release.version);
+                        state.appReleaseBusy = false;
+                        if (state.kbBannerMode === 'release') showUpdateBanner('release', release.version);
                         showKbUpdateError(releaseText('permissionRequired'));
                         return result;
                     }
@@ -8262,7 +8698,7 @@
         // Публичный API для проверки/ручного запуска обновлений (используется и в тестах)
         window.GaiKnowledgeBase = {
             checkForUpdates: (opts) => checkForKnowledgeUpdate(opts || {}),
-            applyUpdate: () => applyKnowledgeUpdate(),
+            applyUpdate: (opts) => applyKnowledgeUpdate(opts || {}),
             dismiss: () => dismissUpdateBanner(),
             getState: () => ({
                 localVersion: state.kbLocalVersion,
@@ -8271,7 +8707,23 @@
                 remoteVersion: state.kbRemoteManifest ? state.kbRemoteManifest.version : null,
                 bannerMode: state.kbBannerMode,
                 bannerVersion: state.kbBannerVersion,
-                busy: state.kbUpdateBusy
+                busy: state.kbUpdateBusy,
+                autoAttemptVersion: state.kbAutoAttemptVersion,
+                autoFailedVersion: state.kbAutoFailedVersion
+            })
+        };
+
+        window.GaiSourceUpdates = {
+            check: (opts) => checkForSourceUpdates(opts || {}),
+            openCurrent: () => handleSourceUpdateOpen(),
+            dismiss: () => dismissUpdateBanner(),
+            getState: () => ({
+                items: (state.sourceUpdates || []).slice(),
+                unseen: (state.sourceUpdateUnseen || []).slice(),
+                current: state.sourceUpdateCurrent ? Object.assign({}, state.sourceUpdateCurrent) : null,
+                bannerMode: state.kbBannerMode,
+                bannerVersion: state.kbBannerVersion,
+                busy: state.sourceUpdateCheckBusy
             })
         };
 
@@ -8279,6 +8731,8 @@
             getInfo: () => getAppInfo(),
             check: (opts) => checkForAppReleaseUpdate(opts || {}),
             startUpdate: () => startAppReleaseUpdate(),
+            autoDownload: () => autoDownloadAppRelease(state.appReleaseInfo),
+            installDownloaded: () => installDownloadedAppRelease(state.appReleaseInfo),
             openAbout: () => openAboutModal(),
             getState: () => {
                 const info = state.appInfo ? Object.assign({}, state.appInfo) : null;
@@ -8290,6 +8744,9 @@
                     bannerMode: state.kbBannerMode,
                     bannerVersion: state.kbBannerVersion,
                     busy: state.appReleaseBusy,
+                    downloading: state.appReleaseDownloading,
+                    downloadingVersion: state.appReleaseDownloadingVersion,
+                    downloadedVersion: state.appReleaseDownloadedVersion,
                     percent: state.appReleasePercent,
                     checking: state.appReleaseCheckBusy,
                     checkError: state.appReleaseCheckError,

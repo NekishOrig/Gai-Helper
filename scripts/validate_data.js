@@ -941,11 +941,58 @@ function validateContent() {
       fail(file, 'отсутствует объект updates.banner');
     } else {
       checkRequiredStrings(file, updates.banner, [
-        'kbTitle', 'kbText', 'updateButton', 'laterButton', 'updating',
+        'kbTitle', 'kbText', 'kbDownloadTitle', 'kbDownloadText', 'kbReadyTitle', 'kbReadyText',
+        'updateButton', 'laterButton', 'updating',
         'errorText', 'appTitle', 'appText', 'reloadButton', 'closeAria'
       ], 'updates.banner');
-      if (isNonEmptyString(updates.banner.kbText) && !updates.banner.kbText.includes('{version}')) {
-        fail(file, 'updates.banner.kbText должен содержать плейсхолдер {version}');
+      for (const key of ['kbText', 'kbDownloadText', 'kbReadyText']) {
+        if (isNonEmptyString(updates.banner[key]) && !updates.banner[key].includes('{version}')) {
+          fail(file, `updates.banner.${key} должен содержать плейсхолдер {version}`);
+        }
+      }
+    }
+    if (!isObject(updates.release)) {
+      fail(file, 'отсутствует объект updates.release');
+    } else {
+      checkRequiredStrings(file, updates.release, [
+        'availableTitle', 'availableText', 'autoDownloadingText', 'downloadedTitle', 'downloadedText',
+        'installButton', 'updateButton', 'openReleaseButton', 'downloading',
+        'permissionRequired', 'downloadError', 'checkButton', 'checking',
+        'upToDate', 'availableStatus', 'checkError'
+      ], 'updates.release');
+      if (isNonEmptyString(updates.release.autoDownloadingText)
+          && (!updates.release.autoDownloadingText.includes('{version}')
+              || !updates.release.autoDownloadingText.includes('{percent}'))) {
+        fail(file, 'updates.release.autoDownloadingText должен содержать {version} и {percent}');
+      }
+      if (isNonEmptyString(updates.release.downloadedTitle)
+          && !updates.release.downloadedTitle.includes('{version}')) {
+        fail(file, 'updates.release.downloadedTitle должен содержать {version}');
+      }
+    }
+    if (!isObject(updates.sourceUpdates)) {
+      fail(file, 'отсутствует объект updates.sourceUpdates');
+    } else {
+      const src = updates.sourceUpdates;
+      if (typeof src.manifestUrl !== 'string') {
+        fail(file, 'updates.sourceUpdates.manifestUrl должен быть строкой');
+      } else if (src.manifestUrl.trim() && !isHttpUrl(src.manifestUrl.trim())) {
+        fail(file, 'updates.sourceUpdates.manifestUrl должен быть пустым или корректным http(s)-URL');
+      }
+      if (!isFiniteNumber(src.checkIntervalHours) || src.checkIntervalHours <= 0) {
+        fail(file, 'updates.sourceUpdates.checkIntervalHours должен быть положительным числом');
+      }
+      checkRequiredStrings(file, src, [
+        'title', 'titleCounter', 'text', 'openButton', 'ackButton', 'closeAria'
+      ], 'updates.sourceUpdates');
+      if (isNonEmptyString(src.text)) {
+        for (const ph of ['{source}', '{summary}', '{date}']) {
+          if (!src.text.includes(ph)) fail(file, `updates.sourceUpdates.text должен содержать ${ph}`);
+        }
+      }
+      if (isNonEmptyString(src.titleCounter)
+          && (!src.titleCounter.includes('{index}') || !src.titleCounter.includes('{total}'))) {
+        fail(file, 'updates.sourceUpdates.titleCounter должен содержать {index} и {total}');
       }
     }
   }
@@ -956,7 +1003,67 @@ function validateContent() {
     validateFuelSection(file, data.fuel, data);
   }
 
+  if (!isObject(data.nav)) {
+    fail(file, 'отсутствует объект nav');
+  } else {
+    checkRequiredStrings(file, data.nav, ['ariaLabel'], 'nav');
+    for (const key of ['pdd', 'rights', 'fz', 'map', 'policy', 'orders', 'fuel']) {
+      if (!isObject(data.nav[key])) {
+        fail(file, `nav.${key}: отсутствует объект`);
+      } else {
+        checkRequiredStrings(file, data.nav[key], ['short', 'long'], `nav.${key}`);
+      }
+    }
+  }
+
   return {};
+}
+
+// ---------------------------------------------------------------------------
+// source_updates.json (автосверка источников)
+// ---------------------------------------------------------------------------
+function validateSourceUpdatesFile() {
+  const file = 'source_updates.json';
+  const data = readJson(file);
+  if (!data) return null;
+  if (!isObject(data)) {
+    fail(file, 'корень должен быть объектом');
+    return null;
+  }
+  if (data.schema !== 1) fail(file, 'schema должен быть 1');
+  if (typeof data.updatedAt !== 'string') {
+    fail(file, 'updatedAt должен быть строкой');
+  }
+  if (!Array.isArray(data.items)) {
+    fail(file, 'items должен быть массивом');
+    return null;
+  }
+  if (data.items.length > 200) warn(file, `items: ${data.items.length} записей (много для уведомлений)`);
+  const seenIds = new Set();
+  data.items.forEach((item, index) => {
+    const ctx = `items[${index}]`;
+    if (!isObject(item)) {
+      fail(file, `${ctx}: должен быть объектом`);
+      return;
+    }
+    for (const key of ['id', 'detectedAt', 'sourceId', 'source', 'summary', 'url', 'status']) {
+      if (!isNonEmptyString(item[key])) fail(file, `${ctx}.${key}: должен быть непустой строкой`);
+    }
+    if (isNonEmptyString(item.id)) {
+      if (seenIds.has(item.id)) fail(file, `${ctx}.id: повторяется ${item.id}`);
+      seenIds.add(item.id);
+    }
+    if (isNonEmptyString(item.detectedAt) && !/^\d{4}-\d{2}-\d{2}T/.test(item.detectedAt)) {
+      fail(file, `${ctx}.detectedAt: ожидается ISO-дата`);
+    }
+    if (isNonEmptyString(item.url) && !isHttpUrl(item.url)) {
+      fail(file, `${ctx}.url: должен быть корректным http(s)-URL`);
+    }
+    if (isNonEmptyString(item.status) && item.status !== 'new') {
+      fail(file, `${ctx}.status: ожидается "new"`);
+    }
+  });
+  return { items: data.items.length };
 }
 
 // ---------------------------------------------------------------------------
@@ -983,6 +1090,7 @@ function main() {
     ['road_offline.json', validateRoadOffline()],
     ['settlements.json', validateSettlements()],
     ['content.json', validateContent()],
+    ['source_updates.json', validateSourceUpdatesFile()],
     [VERSIONS_FILE, validateVersionsFile()]
   ];
 

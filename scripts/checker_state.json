@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "sources": {
+    "koap-rf": {
+      "title": "\"Кодекс Российской Федерации об административных правонарушениях\" (КОАП РФ) от 30.12.2001 N 195-ФЗ (последняя редакция) \\ КонсультантПлюс",
+      "edition": "30.11.2026",
+      "pending": false,
+      "refsSha256": "e6f4f5153fd8fbfe53c10fa9127c42cf54678d426bb151de9f1c9cf2328936ad",
+      "contentSha256": "8cf27eb51685a12f9bb8a3868f34f51f298d4e6a90978ed08398834b65f3dba9",
+      "fingerprint": "c209cd52d253d4e04691831cf1c3fb672724a5a180cf27437c023be91794cd33",
+      "url": "https://www.consultant.ru/document/cons_doc_LAW_34661/",
+      "baselineAt": "2027-01-01T16:00:58Z",
+      "lastChangedAt": "2027-01-01T16:00:58Z"
+    },
+    "uk-rf": {
+      "title": "\"Уголовный кодекс Российской Федерации\" (УК РФ) от 13.06.1996 N 63-ФЗ (последняя редакция) \\ КонсультантПлюс",
+      "edition": "28.12.2026",
+      "pending": false,
+      "refsSha256": "673146814ea063641ffc888af7766e8eb5d41bc72d1ecd5c53d74b420965a5de",
+      "contentSha256": "6e21688fa8f33a3fa6362dd34caf5cad38b9d4977c0ddc3ee57ef2d80668c2c8",
+      "fingerprint": "edeecb59a6fcd8a04951c3c926a2c58e7fd1b52774b6524c4bb147b4c8e0a73a",
+      "url": "https://www.consultant.ru/document/cons_doc_LAW_10699/",
+      "baselineAt": "2027-01-01T16:00:58Z",
+      "lastChangedAt": "2027-01-01T16:00:58Z"
+    },
+    "fz-police": {
+      "title": "Федеральный закон \"О полиции\" от 07.02.2011 N 3-ФЗ (последняя редакция) \\ КонсультантПлюс",
+      "edition": "",
+      "pending": false,
+      "refsSha256": "ce145c9117244cf4a7b72e6d020f7c76dc1e2fd8c378472c271755062c0fe8cd",
+      "contentSha256": "ec73841853898ab55425c838a287dbcaa0d36e7af9741bae5fd024a72c43edcd",
+      "fingerprint": "18fc09156e6e452667ce442e725c65861945f8161670853d180898aee0db811d",
+      "url": "https://www.consultant.ru/document/cons_doc_LAW_110165/",
+      "baselineAt": "2027-01-01T16:00:58Z",
+      "lastChangedAt": "2027-01-01T16:00:58Z"
+    },
+    "constitution-rf": {
+      "title": "\"Конституция Российской Федерации\" (принята всенародным голосованием 12.12.1993 с изменениями, одобренными в ходе общероссийского голосования 01.07.2020) \\ КонсультантПлюс",
+      "edition": "",
+      "pending": false,
+      "refsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "contentSha256": "21050cf38ffe98205a25377422bdbf9323a7d45649357109d07bf42e31626069",
+      "fingerprint": "1b69bc1f2d4f3982333a5ff12ad36dc217f78680eaaf34ca95716d95f285d340",
+      "url": "https://www.consultant.ru/document/cons_doc_LAW_28399/",
+      "baselineAt": "2027-01-01T16:00:58Z",
+      "lastChangedAt": "2027-01-01T16:00:58Z"
+    },
+    "order-mvd-264": {
+      "title": "Приказ МВД России от 02.05.2023 N 264 (ред. от 09.10.2026) \"Об утверждении Порядка осуществления надзора за соблюдением участниками дорожного движения требований законодательства Российской Федерации о безопасности дорожного движения\"... \\ КонсультантПлюс",
+      "edition": "09.10.2026",
+      "pending": false,
+      "refsSha256": "3528a4ba601bbe7d702cd3fc9592ee7ea0e1b89bc3f27dd7e85f20fe1cd31d95",
+      "contentSha256": "358d090623362417be6ecd48fe6676ab24ae8b591c6c08a44ad99d737184e3f5",
+      "fingerprint": "11da582b9bf2bb0b7119a93212b92114fbaf7677d5e6c1e672de25e531036383",
+      "url": "https://www.consultant.ru/document/cons_doc_LAW_451297/",
+      "baselineAt": "2027-01-01T16:00:58Z",
+      "lastChangedAt": "2027-01-01T16:00:58Z"
+    }
+  }
+}

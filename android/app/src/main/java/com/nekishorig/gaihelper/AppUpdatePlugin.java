@@ -164,6 +164,118 @@ public class AppUpdatePlugin extends Plugin {
         }, "GaiUpdateDownload").start();
     }
 
+    /**
+     * Downloads the APK into cache without opening the installer.
+     * Used for automatic background download; installation is confirmed by the user later.
+     */
+    @PluginMethod
+    public void download(PluginCall call) {
+        String rawUrl = call.getString("url", "");
+        String fileName = call.getString("fileName", "Pamyatka-GAI.apk");
+        if (rawUrl == null || !rawUrl.startsWith("https://")) {
+            call.reject("Only https URLs are allowed");
+            return;
+        }
+        final String safeName = cacheFileName(rawUrl, fileName);
+        if (!downloading.compareAndSet(false, true)) {
+            call.reject("Download already in progress");
+            return;
+        }
+        final String url = rawUrl;
+        final Context appCtx = getContext().getApplicationContext();
+        new Thread(() -> {
+            try {
+                File dir = new File(appCtx.getCacheDir(), "updates");
+                if (!dir.exists() && !dir.mkdirs()) {
+                    throw new Exception("Cannot create updates directory");
+                }
+                File apk = new File(dir, safeName);
+                boolean cached = apk.exists() && apk.length() >= 100 * 1024;
+                if (!cached) {
+                    downloadFile(url, apk, appCtx);
+                }
+                JSObject ret = status("downloaded", apk);
+                ret.put("cached", cached);
+                ret.put("size", apk.length());
+                resolveOnUi(call, ret);
+            } catch (Exception e) {
+                rejectOnUi(call, e.getMessage() == null ? "Download failed" : e.getMessage());
+            } finally {
+                downloading.set(false);
+            }
+        }, "GaiUpdateDownload").start();
+    }
+
+    /**
+     * Opens the Android package installer for an APK previously saved by download().
+     */
+    @PluginMethod
+    public void install(PluginCall call) {
+        String rawUrl = call.getString("url", "");
+        String fileName = call.getString("fileName", "Pamyatka-GAI.apk");
+        if (rawUrl == null || !rawUrl.startsWith("https://")) {
+            call.reject("Only https URLs are allowed");
+            return;
+        }
+        final String safeName = cacheFileName(rawUrl, fileName);
+        final Context appCtx = getContext().getApplicationContext();
+        final File apk = new File(new File(appCtx.getCacheDir(), "updates"), safeName);
+        if (!apk.exists() || apk.length() < 100 * 1024) {
+            resolveOnUi(call, status("not_downloaded", null));
+            return;
+        }
+        Activity activity = getActivity();
+        if (Build.VERSION.SDK_INT >= 26 && !appCtx.getPackageManager().canRequestPackageInstalls()) {
+            if (activity != null) {
+                activity.runOnUiThread(() -> {
+                    try {
+                        Intent settingsIntent = new Intent(
+                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:" + appCtx.getPackageName())
+                        );
+                        settingsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        activity.startActivity(settingsIntent);
+                    } catch (Exception ignored) {
+                        // User can still grant access manually in system settings.
+                    }
+                    resolveOnUi(call, status("permission_required", apk));
+                });
+            } else {
+                resolveOnUi(call, status("permission_required", apk));
+            }
+            return;
+        }
+        if (activity == null) {
+            resolveOnUi(call, status("unsupported", apk));
+            return;
+        }
+        Uri uri = FileProvider.getUriForFile(
+                appCtx,
+                appCtx.getPackageName() + ".fileprovider",
+                apk
+        );
+        activity.runOnUiThread(() -> {
+            try {
+                Intent intent = new Intent(Intent.ACTION_VIEW);
+                intent.setDataAndType(uri, "application/vnd.android.package-archive");
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                activity.startActivity(intent);
+                resolveOnUi(call, status("installer_opened", apk));
+            } catch (Exception e) {
+                rejectOnUi(call, "Cannot open installer: " + e.getMessage());
+            }
+        });
+    }
+
+    private String cacheFileName(String rawUrl, String fileName) {
+        String name = fileName == null ? "Pamyatka-GAI.apk" : fileName;
+        if (!name.toLowerCase().endsWith(".apk")) {
+            name = "Pamyatka-GAI.apk";
+        }
+        return name.replaceAll("[^A-Za-z0-9._-]", "_")
+                .replaceAll("\\.apk$", "") + "-" + Integer.toHexString(rawUrl.hashCode()) + ".apk";
+    }
+
     @PluginMethod
     public void openUrl(PluginCall call) {
         String rawUrl = call.getString("url", "");
