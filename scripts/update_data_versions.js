@@ -31,9 +31,11 @@ const SCHEMA = 1;
 const DATA_FILES = [
   'content.json',
   'pdd.json',
+  'rights.json',
   'fz.json',
   'orders.json',
-  'road_offline.json'
+  'road_offline.json',
+  'settlements.json'
 ];
 
 function sha256(data) {

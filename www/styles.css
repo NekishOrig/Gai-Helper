@@ -17,7 +17,7 @@ p, li, summary {
     text-wrap: pretty;
 }
 /* Ровные цифры в санкциях и тексте приказа */
-#modalSanctions, #orderDocument, #articlesGridPdd, #articlesGridFz {
+#modalSanctions, #orderDocument, #articlesGridPdd, #articlesGridRights, #articlesGridFz {
     font-variant-numeric: tabular-nums;
 }
 
@@ -34,6 +34,7 @@ p, li, summary {
 
 /* Sticky-шапки страниц: отступ сверху под статус-бар/вырез (viewport-fit=cover) */
 #pagePdd > header,
+#pageRights > header,
 #pageFz > header,
 #pageMap > header,
 #pagePolicy > header,

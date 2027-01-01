@@ -1,4 +1,4 @@
-package com.gai.app;
+package com.nekishorig.gaihelper;
 
 import android.os.Bundle;
 

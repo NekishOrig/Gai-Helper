@@ -15,7 +15,7 @@
 | Параметр | Значение | Где задано |
 |---|---|---|
 | Название | `Памятка ГАИ` | `capacitor.config.json`, `android/.../strings.xml`, `ios/App/App/Info.plist` |
-| App ID / Bundle ID | `com.gai.app` | `capacitor.config.json`, `android/app/build.gradle`, `ios/App/App.xcodeproj/project.pbxproj` |
+| App ID / Bundle ID | `com.nekishorig.gaihelper` | `capacitor.config.json`, `android/app/build.gradle`, `ios/App/App.xcodeproj/project.pbxproj` |
 | Версия Android | `versionCode=1`, `versionName=1.0` | `android/gradle.properties` (`APP_VERSION_CODE`, `APP_VERSION_NAME`) |
 | Версия iOS | `CURRENT_PROJECT_VERSION=1`, `MARKETING_VERSION=1.0` | `ios/App/App.xcodeproj/project.pbxproj` |
 | Android SDK | minSdk 24, compile/target SDK 36 | `android/variables.gradle` |
@@ -31,24 +31,24 @@
 npm run validate:store
 ```
 
-### ⚠️ App ID `com.gai.app` — выбрать уникальный до первой публикации
+### App ID `com.nekishorig.gaihelper`
 
-`com.gai.app` — очень общий идентификатор; он может быть уже занят в Google Play или
-App Store Connect. Идентификатор приложения **нельзя изменить после первой публикации**
-(придётся создавать новое приложение). Рекомендуемый формат — свой домен/ник:
-например `ru.nekishorig.gaihelper` или `com.nekishorig.gaihelper`.
+Выбран уникальный идентификатор на базе ника владельца проекта: `com.nekishorig.gaihelper`.
+Общий `com.gai.app` не используется. Идентификатор приложения **нельзя изменить после
+первой публикации** (придётся создавать новое приложение), поэтому перед публикацией
+убедитесь, что он свободен в Google Play и App Store Connect.
 
-Если меняете ID, обновите **все** места и выполните `npm run android:sync` и
+Если в будущем меняете ID, обновите **все** места и выполните `npm run android:sync` и
 `npm run ios:sync`, затем `npm run validate:store`:
 
 1. `capacitor.config.json` → `appId`.
 2. `android/app/build.gradle` → `namespace` и `applicationId`.
 3. `android/app/src/main/res/values/strings.xml` → `package_name`, `custom_url_scheme`.
-4. `android/app/src/main/java/com/gai/app/*.java` — каталог и `package` у всех классов (`MainActivity.java`, `NativeMapPlugin.java`, `NativeMapView.java` и др.): перенести каталог `com/gai/app` в новый путь и заменить `package com.gai.app;`.
+4. `android/app/src/main/java/com/nekishorig/gaihelper/*.java` — каталог и `package` у всех классов (`MainActivity.java`, `NativeMapPlugin.java`, `NativeMapView.java` и др.): перенести каталог `com/nekishorig/gaihelper` в новый путь и заменить `package com.nekishorig.gaihelper;`.
 5. `ios/App/App.xcodeproj/project.pbxproj` → `PRODUCT_BUNDLE_IDENTIFIER` (2 вхождения: Debug/Release).
 6. `android/app/src/androidTest` и `android/app/src/test` — тестовые пакеты (не обязательны для релиза, но лучше поправить/удалить).
 
-После смены `namespace` старые файлы `android/app/src/main/java/com/gai/app/...`
+После смены `namespace` старые файлы `android/app/src/main/java/com/nekishorig/gaihelper/...`
 нужно перенести в новый каталог. `validate_store.js` проверяет совпадение всех ID.
 
 ---
@@ -200,7 +200,7 @@ Swift Package Manager — **Podfile/CocoaPods не используется**, �
 скомпилировать и подписать IPA можно только на Mac с Xcode.
 
 Уже настроено:
-- Bundle ID `com.gai.app`, Display Name `Памятка ГАИ`, версии `1.0` (build `1`);
+- Bundle ID `com.nekishorig.gaihelper`, Display Name `Памятка ГАИ`, версии `1.0` (build `1`);
 - `NSLocationWhenInUseUsageDescription` (без него WKWebView падает при запросе геолокации);
 - `ITSAppUsesNonExemptEncryption = false` (используется только стандартный HTTPS, экспортная декларация не требуется);
 - только портретная ориентация на iPhone, `TARGETED_DEVICE_FAMILY = 1` (iPhone);
@@ -218,7 +218,7 @@ Swift Package Manager — **Podfile/CocoaPods не используется**, �
    npm run ios:sync
    npx cap open ios        # откроет ios/App/App.xcodeproj в Xcode
    ```
-3. В Apple Developer Program (платный аккаунт, 99 $/год) создать **App ID** (Bundle ID) `com.gai.app` (или ваш уникальный ID) в Certificates, Identifiers & Profiles → Identifiers.
+3. В Apple Developer Program (платный аккаунт, 99 $/год) создать **App ID** (Bundle ID) `com.nekishorig.gaihelper` в Certificates, Identifiers & Profiles → Identifiers.
 4. В Xcode: выбрать target **App** → Signing & Capabilities → включить **Automatically manage signing**, выбрать свою **Team**. Если Bundle ID занят/не совпадает — сменить в `PRODUCT_BUNDLE_IDENTIFIER` и в App ID.
 5. Проверить версию: Target → General → Version `1.0`, Build `1` (должны совпадать с `project.pbxproj` и `npm run validate:store`).
 6. Подключить iPhone (или выбрать симулятор) и нажать Run — проверить офлайн-работу, геолокацию, карту, вкладки.
@@ -279,7 +279,7 @@ Swift Package Manager — **Podfile/CocoaPods не используется**, �
 
 Нужен Apple Developer Program (99 $/год) и Mac с Xcode.
 
-1. **Apple Developer → Identifiers**: создать App ID (Bundle ID) `com.gai.app` (или уникальный), Capabilities: ничего дополнительного не требуется (геолокация не требует capability, только Info.plist).
+1. **Apple Developer → Identifiers**: создать App ID (Bundle ID) `com.nekishorig.gaihelper`, Capabilities: ничего дополнительного не требуется (геолокация не требует capability, только Info.plist).
 2. **App Store Connect → Apps → + → New App**: платформа iOS, Name `Памятка ГАИ`, язык `Russian (Russia)`, Bundle ID — созданный App ID, SKU (например `gai-helper-001`), User Access — Full Access.
 3. **App Information**:
    - Subtitle (≤30 символов): `ПДД, КоАП, приказ 264, карта`;
@@ -392,7 +392,7 @@ App Store 6.9" и как превью для Play (при требовании �
 
 ## 11. Риски и что стоит улучшить до публикации
 
-1. **Уникальность ID** `com.gai.app` — см. раздел 1.
+1. **Уникальность ID** — выбран `com.nekishorig.gaihelper`, но перед первой публикацией проверьте его доступность в Google Play и App Store Connect (см. раздел 1).
 2. **Запрос геолокации при старте.** `updateGeo()` вызывается из `boot()` в `www/index.html`, поэтому системный запрос геолокации появляется сразу при запуске. Магазины и пользователи предпочитают запрос по действию пользователя (кнопка на вкладке «Карта»). Сейчас это честно описано в `PRIVACY.md`; перенос запроса на кнопку снизит риск вопросов на ревью и улучшит конверсию.
 3. **WebView-обёртка и App Review (guideline 4.2).** Приложение — Capacitor WebView, но содержит офлайн-данные, офлайн-карту, GPS-логику и нативные разрешения, а не просто сайт. В Review Notes подчеркните офлайн-функциональность и нативную геолокацию; при отказе по 4.2 добавьте нативные возможности (например, локальные уведомления/шаринг) или запись экрана в Review Notes.
 4. **Контент правоохранительной тематики.** Названия «ГАИ», «полиция», символика щита могут привлечь внимание ревьюеров. Везде (иконка, название, описание, первый экран) указано «неофициальное приложение»; не используйте официальную символику МВД/ГИБДД и не заявляйте о сотрудничестве с госорганами. Иконка со щитом нейтральна, но при требовании магазина её легко заменить (`resources/icon.png` + `npm run assets:generate`).

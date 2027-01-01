@@ -1,4 +1,4 @@
-package com.gai.app;
+package com.nekishorig.gaihelper;
 
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
@@ -394,7 +394,8 @@ public class NativeMapView extends View {
                     remoteTilesEnabled = true;
                     remoteTileUrlTemplate = remoteSources.get(0).urlTemplate;
                     remoteMinZoom = Math.max(minZoom, remote.optInt("min_zoom", 11));
-                    remoteMaxZoom = Math.min(maxZoom, Math.max(remoteMinZoom, remote.optInt("max_zoom", maxZoom)));
+                    // Разрешаем overscale-уровни (до z19) для чёткости на плотных экранах вне локальных @2x-тайлов.
+                    remoteMaxZoom = Math.min(19, Math.max(remoteMinZoom, remote.optInt("max_zoom", maxZoom) + 2));
                 }
             }
             JSONObject regionRemote = tiles.optJSONObject("remote_region");
@@ -1201,11 +1202,28 @@ public class NativeMapView extends View {
         return path != null && !isTileFailed(path);
     }
 
+    private int remoteOverscale() {
+        if (density > 2.5f) return 2;
+        if (density > 1.25f) return 1;
+        return 0;
+    }
+
     private int currentTargetLevel() {
-        if (zoom < 10.5f) return 10;
-        // Округляем вверх: при дробном зуме тайл чуть уменьшается, но остаётся
-        // резким (как у Google/2ГИС), а не растягивается в «мыло».
-        return Math.min(maxZoom, Math.max(11, (int) Math.ceil(zoom - 0.0001f)));
+        int base;
+        if (zoom < 10.5f) {
+            base = 10;
+        } else {
+            // Округляем вверх: при дробном зуме тайл чуть уменьшается, но остаётся
+            // резким (как у Google/2ГИС), а не растягивается в «мыло».
+            base = Math.min(maxZoom, Math.max(11, (int) Math.ceil(zoom - 0.0001f)));
+        }
+        // На плотных экранах берём дополнительные уровни (overscale) — даже выше
+        // maxZoom, чтобы удалённые тайлы вне Сургута не растягивались. Для локальных
+        // тайлов Сургута drawBestTiles сам подберёт @2x/z17.
+        if (zoom >= 9.5f) {
+            return Math.min(maxZoom + 2, base + remoteOverscale());
+        }
+        return base;
     }
 
     /**
@@ -1218,7 +1236,8 @@ public class NativeMapView extends View {
     private boolean isRemoteStillWanted(int level, int x, int y) {
         if (!isAnyRemoteEligible(level, x, y)) return false;
         int target = currentTargetLevel();
-        if (Math.abs(level - target) > 2) return false;
+        int ref = Math.min(target, maxZoom);
+        if (Math.abs(level - target) > 2 && Math.abs(level - ref) > 2 && !isRegionEligible(level, x, y)) return false;
         float vw = viewportW, vh = viewportH;
         if (vw <= 0f || vh <= 0f) return true;
         double scale = Math.pow(2.0, zoom - level);
@@ -1595,9 +1614,18 @@ public class NativeMapView extends View {
         int maxY = (int) Math.floor((cy + halfH) / tileSize);
         float tileCss = (float) (tileSize * scale);
         // Не уходим глубже 8 уровней: иначе 256px тайл-предок даст < 1 px на суб-тайл.
-        int lowestLevel = Math.max(Math.max(1, minZoom), targetLevel - 8);
+        // При overscale выше maxZoom отталкиваемся от maxZoom, чтобы не потерять z10-фолбэк.
+        int lowestLevel = Math.max(Math.max(1, minZoom), Math.min(maxZoom, targetLevel) - 8);
+        int maxZoomAncestorShift = Math.max(0, targetLevel - maxZoom);
         for (int x = minX; x <= maxX; x++) {
             for (int y = minY; y <= maxY; y++) {
+                boolean localDetailedAncestor = false;
+                if (targetLevel > maxZoom) {
+                    int bx = x >> maxZoomAncestorShift;
+                    int by = y >> maxZoomAncestorShift;
+                    String bkey = tileKey(maxZoom, bx, by);
+                    localDetailedAncestor = tilePaths.containsKey(bkey) || hdTilePaths.containsKey(bkey);
+                }
                 Bitmap bmp = null;
                 int usedLevel = -1, usedX = 0, usedY = 0;
                 boolean bundledSlotUsed = false;
@@ -1610,6 +1638,9 @@ public class NativeMapView extends View {
                     boolean bundledDefined = tilePaths.containsKey(key) || hdTilePaths.containsKey(key);
                     boolean bundled = bundledDefined && !isBundledUnavailable(level, ax, ay);
                     boolean remote = !bundled && isAnyRemoteEligible(level, ax, ay);
+                    // Внутри детального локального покрытия (Сургут z17) не подменяем
+                    // офлайн @2x-тайл удалённым overscale-тайлом более высокого уровня.
+                    if (remote && level > maxZoom && localDetailedAncestor) remote = false;
                     if (!bundled && !remote) continue;
                     if (bundled) {
                         if (!bundledSlotUsed) {
@@ -1621,7 +1652,11 @@ public class NativeMapView extends View {
                     } else {
                         if (!remoteSlotUsed) {
                             bmp = resolveRemoteBitmap(level, ax, ay);
-                            remoteSlotUsed = true;
+                            // Если уровень недоступен/исчерпал попытки — пробуем более низкий
+                            // (например z19 -> z18 -> ... -> map-region z12), а не сдаёмся сразу.
+                            if (bmp != null || pendingTiles.contains(remoteTileKey(level, ax, ay))) {
+                                remoteSlotUsed = true;
+                            }
                         } else {
                             bmp = getCachedRemoteBitmap(level, ax, ay);
                         }

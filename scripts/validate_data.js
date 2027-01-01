@@ -9,9 +9,11 @@
  * отсутствие устаревшего поля fabula (используется fabulas), метаданные fz.json
  * для:
  *   - www/data/pdd.json
+ *   - www/data/rights.json
  *   - www/data/fz.json
  *   - www/data/orders.json
  *   - www/data/road_offline.json
+ *   - www/data/settlements.json
  * а также секцию updates в www/data/content.json и актуальность
  * www/data/versions.json (хеши/размеры всех файлов данных).
  *
@@ -109,10 +111,9 @@ function checkMetaCount(file, meta, actual, field = 'count') {
 }
 
 // ---------------------------------------------------------------------------
-// pdd.json
+// pdd.json / rights.json (одинаковая схема статей)
 // ---------------------------------------------------------------------------
-function validatePdd() {
-  const file = 'pdd.json';
+function validatePddLike(file) {
   const data = readJson(file);
   if (!data) return null;
 
@@ -247,6 +248,14 @@ function validatePdd() {
   checkUniqueIds(file, data.items, 'id');
   checkMetaCount(file, data.meta, data.items.length);
   return { count: data.items.length };
+}
+
+function validatePdd() {
+  return validatePddLike('pdd.json');
+}
+
+function validateRights() {
+  return validatePddLike('rights.json');
 }
 
 // ---------------------------------------------------------------------------
@@ -680,6 +689,61 @@ function validateRoadOffline() {
 }
 
 // ---------------------------------------------------------------------------
+// settlements.json (офлайн-список населённых пунктов)
+// ---------------------------------------------------------------------------
+function validateSettlements() {
+  const file = 'settlements.json';
+  const data = readJson(file);
+  if (!data) return null;
+
+  if (!isObject(data)) {
+    fail(file, 'корень должен быть объектом');
+    return null;
+  }
+  if (!isObject(data.meta)) {
+    fail(file, 'отсутствует объект meta');
+  } else {
+    checkRequiredStrings(file, data.meta, ['id', 'title', 'source', 'source_url', 'license'], 'meta');
+    if (!isObject(data.meta.radii_m)) {
+      fail(file, 'meta.radii_m должен быть объектом');
+    }
+  }
+  if (!Array.isArray(data.places) || data.places.length === 0) {
+    fail(file, 'places должен быть непустым массивом');
+    return null;
+  }
+  const radii = isObject(data.meta) && isObject(data.meta.radii_m) ? data.meta.radii_m : {};
+  data.places.forEach((item, i) => {
+    const ctx = `places[${i}]`;
+    if (!Array.isArray(item) || item.length !== 4) {
+      fail(file, `${ctx}: ожидается массив [lat, lon, name, type]`);
+      return;
+    }
+    const [lat, lon, name, type] = item;
+    if (!isFiniteNumber(lat) || lat < -90 || lat > 90) {
+      fail(file, `${ctx}: некорректная широта ${JSON.stringify(lat)}`);
+    }
+    if (!isFiniteNumber(lon) || lon < -180 || lon > 180) {
+      fail(file, `${ctx}: некорректная долгота ${JSON.stringify(lon)}`);
+    }
+    if (!isNonEmptyString(name)) {
+      fail(file, `${ctx}: название должно быть непустой строкой`);
+    }
+    if (!isNonEmptyString(type)) {
+      fail(file, `${ctx}: тип должен быть непустой строкой`);
+    } else if (isFiniteNumber(radii[type]) === false || radii[type] <= 0) {
+      fail(file, `${ctx}: для типа "${type}" не задан положительный радиус в meta.radii_m`);
+    }
+  });
+  if (isObject(data.meta) && data.meta.count !== undefined && data.meta.count !== data.places.length) {
+    fail(file, `meta.count=${data.meta.count} не совпадает с фактическим ${data.places.length}`);
+  }
+  return {
+    places: data.places.length
+  };
+}
+
+// ---------------------------------------------------------------------------
 // content.json (секция updates)
 // ---------------------------------------------------------------------------
 function validateContent() {
@@ -743,9 +807,11 @@ function main() {
 
   const results = [
     ['pdd.json', validatePdd()],
+    ['rights.json', validateRights()],
     ['fz.json', validateFz()],
     ['orders.json', validateOrders()],
     ['road_offline.json', validateRoadOffline()],
+    ['settlements.json', validateSettlements()],
     ['content.json', validateContent()],
     [VERSIONS_FILE, validateVersionsFile()]
   ];

@@ -18,10 +18,10 @@ def appVersionCode = (findProperty('APP_VERSION_CODE') ?: '1').toString().toInte
 def appVersionName = (findProperty('APP_VERSION_NAME') ?: '1.0').toString()
 
 android {
-    namespace = "com.gai.app"
+    namespace = "com.nekishorig.gaihelper"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.gai.app"
+        applicationId "com.nekishorig.gaihelper"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // Версию увеличивайте парой: versionCode (целое, строго растёт с каждым релизом)

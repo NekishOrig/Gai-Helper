@@ -90,9 +90,10 @@ const allowedPerms = new Set([
 check(perms.length > 0, `Android permissions: ${perms.map((p) => p.split('.').pop()).join(', ')}`);
 check(perms.every((p) => allowedPerms.has(p)), 'AndroidManifest: минимальные разрешения (INTERNET + геолокация + установка обновлений)');
 check(perms.includes('android.permission.REQUEST_INSTALL_PACKAGES'), 'AndroidManifest: есть REQUEST_INSTALL_PACKAGES');
-check(exists('android/app/src/main/java/com/gai/app/AppUpdatePlugin.java'), 'Android: нативный плагин обновлений AppUpdatePlugin.java');
+const androidPkgDir = `android/app/src/main/java/${capCfg.appId.replace(/\./g, '/')}`;
+check(exists(`${androidPkgDir}/AppUpdatePlugin.java`), 'Android: нативный плагин обновлений AppUpdatePlugin.java');
 check(
-  read('android/app/src/main/java/com/gai/app/MainActivity.java').includes('AppUpdatePlugin.class'),
+  read(`${androidPkgDir}/MainActivity.java`).includes('AppUpdatePlugin.class'),
   'Android: AppUpdatePlugin зарегистрирован в MainActivity'
 );
 check(perms.includes('android.permission.ACCESS_FINE_LOCATION'), 'AndroidManifest: есть ACCESS_FINE_LOCATION');

@@ -280,9 +280,11 @@ function buildSingleFile() {
   // Данные приложения
   const content = JSON.parse(fs.readFileSync(path.join(WWW, 'data', 'content.json'), 'utf8'));
   const pdd = JSON.parse(fs.readFileSync(path.join(WWW, 'data', 'pdd.json'), 'utf8'));
+  const rights = JSON.parse(fs.readFileSync(path.join(WWW, 'data', 'rights.json'), 'utf8'));
   const fz = JSON.parse(fs.readFileSync(path.join(WWW, 'data', 'fz.json'), 'utf8'));
   const orders = JSON.parse(fs.readFileSync(path.join(WWW, 'data', 'orders.json'), 'utf8'));
   const road = JSON.parse(fs.readFileSync(path.join(WWW, 'data', 'road_offline.json'), 'utf8'));
+  const settlements = JSON.parse(fs.readFileSync(path.join(WWW, 'data', 'settlements.json'), 'utf8'));
 
   // Карта: метаданные сохраняем, но убираем наборы тайлов (в один файл они не встраиваются),
   // поэтому приложение показывает встроенную обзорную карту z8 и не запрашивает тайлы.
@@ -297,9 +299,11 @@ function buildSingleFile() {
   const embedded = JSON.stringify({
     content,
     pdd,
+    rights,
     fz,
     orders,
     road_offline: road,
+    settlements,
     map_meta: mapMeta
   }).replace(/</g, '\\u003c');
 
@@ -320,9 +324,11 @@ function buildSingleFile() {
             var files = {
                 'data/content.json': data.content,
                 'data/pdd.json': data.pdd,
+                'data/rights.json': data.rights,
                 'data/fz.json': data.fz,
                 'data/orders.json': data.orders,
                 'data/road_offline.json': data.road_offline,
+                'data/settlements.json': data.settlements,
                 'assets/map/map-meta.json': data.map_meta
             };
             var keys = Object.keys(files);
@@ -396,7 +402,7 @@ function writeReadme() {
 
 Ограничения GaiHelper-offline.html (single-file):
   • Работает по file:// без сервера и без интернета: встроены content.json, pdd.json,
-    fz.json, orders.json, road_offline.json, стили, Tailwind, Font Awesome (шрифты),
+    rights.json, fz.json, orders.json, road_offline.json, settlements.json, стили, Tailwind, Font Awesome (шрифты),
     иконка и обзорная карта surgut-250km-googlelike.png (z8).
   • Детальные офлайн-тайлы карты z10–z17 (2245 файлов, ~36 МБ) НЕ встроены: файл был бы
     ~50+ МБ, что ненадёжно для Safari/Файлов на iOS. Карта показывает обзорную карту z8

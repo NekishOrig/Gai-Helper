@@ -30,6 +30,7 @@ final class NativeMapView: UIView {
 
     private struct TileSet {
         var template: String
+        var hdTemplate: String?
         var ranges: [Int: TileRange]
     }
 
@@ -73,6 +74,7 @@ final class NativeMapView: UIView {
     private var overviewAsset = "public/assets/map/surgut-250km-googlelike.png"
     private var tileSets: [TileSet] = []
     private var tilePaths: [String: String] = [:]
+    private var hdTilePaths: [String: String] = [:]
     private var levelBounds: [Int: LevelBounds] = [:]
     private var remoteTilesEnabled = false
     private var remoteTileUrlTemplate = ""
@@ -281,9 +283,14 @@ final class NativeMapView: UIView {
         var file = meta["file"] as? String ?? "surgut-250km-googlelike.png"
         if file.isEmpty { file = "surgut-250km-googlelike.png" }
         overviewAsset = toAssetPath("assets/map/" + file)
+        if let hdFile = meta["file_2x"] as? String, !hdFile.isEmpty {
+            let hdOverview = toAssetPath("assets/map/" + hdFile)
+            if assetFileExists(hdOverview) { overviewAsset = hdOverview }
+        }
 
         tileSets.removeAll()
         tilePaths.removeAll()
+        hdTilePaths.removeAll()
         levelBounds.removeAll()
         remoteTilesEnabled = false
         remoteTileUrlTemplate = ""
@@ -329,7 +336,8 @@ final class NativeMapView: UIView {
                         remoteTilesEnabled = true
                         remoteTileUrlTemplate = first.template
                         remoteMinZoom = max(minZoom, Self.intValue(remote["min_zoom"]) ?? 11)
-                        remoteMaxZoom = min(maxZoom, max(remoteMinZoom, Self.intValue(remote["max_zoom"]) ?? maxZoom))
+                        // Разрешаем overscale-уровни (до z19) для чёткости на плотных экранах вне локальных @2x-тайлов.
+                        remoteMaxZoom = min(19, max(remoteMinZoom, (Self.intValue(remote["max_zoom"]) ?? maxZoom) + 2))
                     }
                 }
             }
@@ -361,7 +369,16 @@ final class NativeMapView: UIView {
                         }
                     }
                     if !ranges.isEmpty {
-                        tileSets.append(TileSet(template: toAssetPath(path), ranges: ranges))
+                        let baseTemplate = toAssetPath(path)
+                        var hdTemplate: String? = nil
+                        if let hdPath = setObj["path_2x"] as? String, !hdPath.isEmpty {
+                            let candidate = toAssetPath(hdPath)
+                            if assetDirExists(candidate) { hdTemplate = candidate }
+                        }
+                        if hdTemplate == nil, let candidate = deriveHdTemplate(baseTemplate), assetDirExists(candidate) {
+                            hdTemplate = candidate
+                        }
+                        tileSets.append(TileSet(template: baseTemplate, hdTemplate: hdTemplate, ranges: ranges))
                     }
                 }
             }
@@ -452,6 +469,37 @@ final class NativeMapView: UIView {
         return p
     }
 
+    /// Шаблон чётких @2x-тайлов (512px WebP): tiles/... -> tiles@2x/... .webp.
+    private func deriveHdTemplate(_ baseTemplate: String) -> String? {
+        guard let idx = baseTemplate.range(of: "/tiles/") else { return nil }
+        var hd = baseTemplate.replacingCharacters(in: idx, with: "/tiles@2x/")
+        if let dot = hd.lastIndex(of: "."), let slash = hd.lastIndex(of: "/"), dot > slash {
+            hd = String(hd[..<dot]) + ".webp"
+        }
+        return hd
+    }
+
+    private func assetURL(_ path: String) -> URL? {
+        guard let resourceURL = Bundle.main.resourceURL else { return nil }
+        var clean = path
+        while clean.hasPrefix("/") { clean.removeFirst() }
+        return resourceURL.appendingPathComponent(clean)
+    }
+
+    private func assetFileExists(_ path: String) -> Bool {
+        guard let url = assetURL(path) else { return false }
+        return FileManager.default.fileExists(atPath: url.path)
+    }
+
+    private func assetDirExists(_ template: String) -> Bool {
+        guard let brace = template.range(of: "{z}") else { return false }
+        var dir = String(template[..<brace.lowerBound])
+        while dir.hasSuffix("/") { dir.removeLast() }
+        guard let url = assetURL(dir) else { return false }
+        let items = (try? FileManager.default.contentsOfDirectory(atPath: url.path)) ?? []
+        return !items.isEmpty
+    }
+
     private func buildTilePaths() {
         for set in tileSets {
             for (z, range) in set.ranges {
@@ -461,7 +509,14 @@ final class NativeMapView: UIView {
                             .replacingOccurrences(of: "{z}", with: String(z))
                             .replacingOccurrences(of: "{x}", with: String(x))
                             .replacingOccurrences(of: "{y}", with: String(y))
-                        tilePaths[tileKey(z, x, y)] = path
+                        let key = tileKey(z, x, y)
+                        tilePaths[key] = path
+                        if let hdTemplate = set.hdTemplate {
+                            hdTilePaths[key] = hdTemplate
+                                .replacingOccurrences(of: "{z}", with: String(z))
+                                .replacingOccurrences(of: "{x}", with: String(x))
+                                .replacingOccurrences(of: "{y}", with: String(y))
+                        }
                     }
                 }
                 if var bounds = levelBounds[z] {
@@ -939,6 +994,25 @@ final class NativeMapView: UIView {
         return nil
     }
 
+    /// Возвращает самый чёткий доступный тайл: @2x (512px) если уже загружен,
+    /// иначе сразу рисует обычный 256px и параллельно догружает @2x.
+    private func resolveTileImage(_ level: Int, _ x: Int, _ y: Int) -> UIImage? {
+        let key = tileKey(level, x, y)
+        if let hdPath = hdTilePaths[key], !isTileFailed(hdPath) {
+            if let hd = tileCache.object(forKey: hdPath as NSString) { return hd }
+            requestTile(hdPath)
+        }
+        if let path = tilePaths[key] { return getTileImage(path) }
+        return nil
+    }
+
+    private func getCachedTileImage(_ level: Int, _ x: Int, _ y: Int) -> UIImage? {
+        let key = tileKey(level, x, y)
+        if let hdPath = hdTilePaths[key], let hd = tileCache.object(forKey: hdPath as NSString) { return hd }
+        if let path = tilePaths[key] { return tileCache.object(forKey: path as NSString) }
+        return nil
+    }
+
     private func requestOverview() {
         if overviewImage != nil || overviewRequested || overviewFailed { return }
         overviewRequested = true
@@ -1012,8 +1086,10 @@ final class NativeMapView: UIView {
     }
 
     private func hasRequestableTile(_ level: Int, _ x: Int, _ y: Int) -> Bool {
-        guard let path = tilePaths[tileKey(level, x, y)] else { return false }
-        return !isTileFailed(path)
+        let key = tileKey(level, x, y)
+        if let hdPath = hdTilePaths[key], !isTileFailed(hdPath) { return true }
+        if let path = tilePaths[key], !isTileFailed(path) { return true }
+        return false
     }
 
     private func isRemoteEligible(_ level: Int, _ x: Int, _ y: Int) -> Bool {
@@ -1320,9 +1396,18 @@ final class NativeMapView: UIView {
         if minX > maxX || minY > maxY { return }
         let tileCss = CGFloat(Double(tileSize) * scale)
         // Не уходим глубже 8 уровней: иначе 256px тайл-предок даст < 1 px на суб-тайл.
-        let lowestLevel = max(max(1, minZoom), targetLevel - 8)
+        // При overscale выше maxZoom отталкиваемся от maxZoom, чтобы не потерять z10-фолбэк.
+        let lowestLevel = max(max(1, minZoom), min(maxZoom, targetLevel) - 8)
+        let maxZoomAncestorShift = max(0, targetLevel - maxZoom)
         for x in minX...maxX {
             for y in minY...maxY {
+                var localDetailedAncestor = false
+                if targetLevel > maxZoom {
+                    let bx = x >> maxZoomAncestorShift
+                    let by = y >> maxZoomAncestorShift
+                    let bkey = tileKey(maxZoom, bx, by)
+                    localDetailedAncestor = tilePaths[bkey] != nil || hdTilePaths[bkey] != nil
+                }
                 var image: UIImage?
                 var usedLevel = -1
                 var usedX = 0
@@ -1334,20 +1419,27 @@ final class NativeMapView: UIView {
                     let ax = x >> delta
                     let ay = y >> delta
                     let key = tileKey(level, ax, ay)
-                    let bundledPath = tilePaths[key]
-                    let remote = bundledPath == nil && isAnyRemoteEligible(level, ax, ay)
-                    if bundledPath == nil && !remote { continue }
-                    if let path = bundledPath {
+                    let bundledDefined = tilePaths[key] != nil || hdTilePaths[key] != nil
+                    var remote = !bundledDefined && isAnyRemoteEligible(level, ax, ay)
+                    // Внутри детального локального покрытия (Сургут z17) не подменяем
+                    // офлайн @2x-тайл удалённым overscale-тайлом более высокого уровня.
+                    if remote && level > maxZoom && localDetailedAncestor { remote = false }
+                    if !bundledDefined && !remote { continue }
+                    if bundledDefined {
                         if !bundledSlotUsed {
-                            image = getTileImage(path)
+                            image = resolveTileImage(level, ax, ay)
                             bundledSlotUsed = true
                         } else {
-                            image = tileCache.object(forKey: path as NSString)
+                            image = getCachedTileImage(level, ax, ay)
                         }
                     } else {
                         if !remoteSlotUsed {
                             image = resolveRemoteImage(level, ax, ay)
-                            remoteSlotUsed = true
+                            // Если уровень недоступен/исчерпал попытки — пробуем более низкий
+                            // (например z19 -> z18 -> ... -> map-region z12), а не сдаёмся сразу.
+                            if image != nil || pendingTiles.contains(remoteTileKey(level, ax, ay)) {
+                                remoteSlotUsed = true
+                            }
                         } else {
                             image = getCachedRemoteImage(level, ax, ay)
                         }
@@ -1400,7 +1492,7 @@ final class NativeMapView: UIView {
             for y in y0...y1 {
                 if x >= minX && x <= maxX && y >= minY && y <= maxY { continue }
                 if hasRequestableTile(targetLevel, x, y) {
-                    _ = getTileImage(tilePaths[tileKey(targetLevel, x, y)] ?? "")
+                    _ = resolveTileImage(targetLevel, x, y)
                 } else if isAnyRemoteEligible(targetLevel, x, y) {
                     _ = resolveRemoteImage(targetLevel, x, y)
                 }
@@ -1417,12 +1509,22 @@ final class NativeMapView: UIView {
             if !overviewDrawn { drawBestTiles(10) }
             return
         }
-        let targetLevel: Int
+        var targetLevel: Int
         if zoom < 10.5 {
             targetLevel = 10
         } else {
             // округляем вверх для резкости при дробном зуме
             targetLevel = min(maxZoom, max(11, Int(ceil(Double(zoom) - 0.0001))))
+        }
+        // На плотных экранах берём дополнительные уровни (overscale) — даже выше
+        // maxZoom, чтобы удалённые тайлы вне Сургута не растягивались. Для локальных
+        // тайлов Сургута drawBestTiles сам подберёт @2x/z17.
+        if zoom >= 9.5 {
+            let over: Int
+            if contentScaleFactor > 2.5 { over = 2 }
+            else if contentScaleFactor > 1.25 { over = 1 }
+            else { over = 0 }
+            targetLevel = min(maxZoom + 2, targetLevel + over)
         }
         drawBestTiles(targetLevel)
     }
@@ -1983,6 +2085,7 @@ final class NativeMapView: UIView {
         tileCache.removeAllObjects()
         overviewImage = nil
         tilePaths.removeAll()
+        hdTilePaths.removeAll()
         tileSets.removeAll()
         levelBounds.removeAll()
         remoteRetryAfter.removeAll()

@@ -166,7 +166,74 @@
     </div>
 
     <!-- ========================================== -->
-    <!-- СТРАНИЦА 2: ФЗ «О полиции» № 3-ФЗ           -->
+    <!-- СТРАНИЦА 2: ПРАВА И ОБЯЗАННОСТИ            -->
+    <!-- ========================================== -->
+    <div id="pageRights" class="page-content hidden min-h-screen flex-col">
+        <header class="bg-gradient-to-r from-blue-950 via-blue-900 to-blue-800 dark:from-slate-950 dark:via-blue-950 dark:to-slate-950 text-white shadow-lg sticky top-0 z-30 border-b-2 border-sky-400/70">
+            <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center space-x-2.5">
+                            <div class="w-11 h-11 rounded-xl shadow-inner border border-sky-300/25 flex-shrink-0 overflow-hidden bg-blue-900/40">
+                                <img src="./icons/icon-192.png" alt="" aria-hidden="true" width="44" height="44" class="w-full h-full object-cover block">
+                            </div>
+                            <div>
+                                <h1 class="text-base sm:text-xl font-bold tracking-tight text-white flex items-center gap-2 flex-wrap">
+                                    <span data-content="rights.title"></span>
+                                    <span id="rightsCountBadge" class="text-[10px] sm:text-xs bg-blue-800/80 text-sky-200 px-2 py-0.5 rounded-full font-medium border border-sky-300/20" data-content="rights.loadingBadge"></span>
+                                </h1>
+                                <p class="text-[11px] text-blue-200/90 dark:text-slate-400" data-content="rights.subtitle"></p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 md:hidden">
+                            <button type="button" onclick="toggleTheme()" data-content-aria-label="shared.themeToggle" class="p-2 rounded-lg bg-blue-800/80 text-blue-100 hover:text-white border border-sky-300/20 flex-shrink-0">
+                                <i class="fa-solid fa-moon dark:hidden"></i>
+                                <i class="fa-solid fa-sun hidden dark:block text-sky-300"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-row items-center gap-2 w-full md:w-auto">
+                        <div class="relative flex-grow">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-blue-200/70 text-xs"></i>
+                            <input type="text" id="searchInputRights" data-content-placeholder="rights.searchPlaceholder" autocomplete="off"
+                                   class="w-full md:w-80 pl-9 pr-3 py-1.5 bg-blue-950/50 dark:bg-slate-900 border border-sky-300/25 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-white placeholder-blue-200/60 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400/50">
+                        </div>
+                        <button type="button" onclick="toggleTheme()" data-content-aria-label="shared.themeToggle" class="hidden md:flex items-center justify-center p-2.5 rounded-xl bg-blue-800/80 dark:bg-slate-900 text-blue-100 dark:text-slate-300 hover:bg-blue-700 dark:hover:bg-slate-800 border border-sky-300/20 dark:border-slate-700 transition flex-shrink-0">
+                            <i class="fa-solid fa-moon dark:hidden"></i>
+                            <i class="fa-solid fa-sun hidden dark:block text-sky-300"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Фильтры прав и обязанностей -->
+                <div id="rightsFilters" class="flex items-center gap-1.5 mt-2 sm:mt-3 sm:pt-2.5 sm:border-t sm:border-sky-300/15 overflow-x-auto pb-1 text-xs custom-scrollbar"></div>
+            </div>
+        </header>
+
+        <main class="max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 flex-1">
+            <div id="loadingRights" class="flex flex-col items-center justify-center py-20 text-center text-blue-800/70 dark:text-slate-400">
+                <i class="fa-solid fa-circle-notch fa-spin text-2xl mb-3 text-blue-600 dark:text-sky-400"></i>
+                <p class="text-sm font-medium" data-content="rights.loading"></p>
+            </div>
+            <div id="errorRights" class="hidden flex-col items-center justify-center py-16 text-center">
+                <div class="w-16 h-16 bg-blue-50 dark:bg-slate-900 text-blue-500 rounded-full flex items-center justify-center text-2xl mb-4 border border-blue-100 dark:border-slate-800"><i class="fa-solid fa-plug-circle-exclamation"></i></div>
+                <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-200" data-content="rights.errorTitle"></h3>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-md" data-content-html="rights.errorHtml"></p>
+                <button type="button" class="retry-rights mt-4 px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-medium rounded-lg transition" data-content="rights.retry"></button>
+            </div>
+            <div id="articlesGridRights" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+            <div id="noResultsRights" class="hidden flex-col items-center justify-center py-16 text-center">
+                <div class="w-16 h-16 bg-blue-100 dark:bg-slate-900 text-blue-500 dark:text-sky-400 rounded-full flex items-center justify-center text-2xl mb-4"><i class="fa-solid fa-folder-open"></i></div>
+                <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-200" data-content="rights.noResultsTitle"></h3>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-md" data-content="rights.noResultsText"></p>
+                <button type="button" id="resetSearchRights" class="mt-4 px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-medium rounded-lg transition" data-content="rights.reset"></button>
+            </div>
+        </main>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- СТРАНИЦА 3: ФЗ «О полиции» № 3-ФЗ           -->
     <!-- ========================================== -->
     <div id="pageFz" class="page-content hidden min-h-screen flex-col">
         <header class="bg-gradient-to-r from-blue-950 via-blue-900 to-blue-800 dark:from-slate-950 dark:via-blue-950 dark:to-slate-950 text-white shadow-lg sticky top-0 z-30 border-b-2 border-sky-400/70">
@@ -668,11 +735,16 @@
     <!-- НИЖНЯЯ ПАНЕЛЬ НАВИГАЦИИ                    -->
     <!-- ========================================== -->
     <nav id="bottomNav" class="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-blue-100 dark:border-slate-800 px-3 sm:px-4 pt-2 shadow-2xl">
-        <div class="max-w-3xl mx-auto flex items-stretch justify-center gap-1 sm:gap-1.5">
+        <div class="max-w-5xl mx-auto flex items-stretch justify-center gap-1 sm:gap-1.5">
             <button type="button" id="navBtnPdd" onclick="switchPage('pdd')" class="nav-btn active flex-1 min-w-0 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-2 lg:px-2.5 py-2 rounded-2xl font-bold text-[10px] sm:text-xs whitespace-nowrap">
                 <i class="fa-solid fa-triangle-exclamation flex-shrink-0"></i>
                 <span class="md:hidden" data-content="nav.pdd.short"></span>
                 <span class="hidden md:inline" data-content="nav.pdd.long"></span>
+            </button>
+            <button type="button" id="navBtnRights" onclick="switchPage('rights')" class="nav-btn flex-1 min-w-0 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-2 lg:px-2.5 py-2 rounded-2xl font-bold text-[10px] sm:text-xs whitespace-nowrap">
+                <i class="fa-solid fa-user-shield flex-shrink-0"></i>
+                <span class="md:hidden" data-content="nav.rights.short"></span>
+                <span class="hidden md:inline" data-content="nav.rights.long"></span>
             </button>
             <button type="button" id="navBtnFz" onclick="switchPage('fz')" class="nav-btn flex-1 min-w-0 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-2 lg:px-2.5 py-2 rounded-2xl font-bold text-[10px] sm:text-xs whitespace-nowrap">
                 <i class="fa-solid fa-scale-balanced flex-shrink-0"></i>
@@ -743,7 +815,7 @@
                     <i class="fa-solid fa-xmark text-xl"></i>
                 </button>
             </div>
-            <div class="p-4 sm:p-6 overflow-y-auto custom-scrollbar space-y-4">
+            <div id="modalScrollBody" class="p-4 sm:p-6 overflow-y-auto custom-scrollbar space-y-4">
                 <div id="modalPddContainer" class="hidden">
                     <h4 id="modalPddTitle" class="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5"></h4>
                     <div id="modalArticlePdd" class="inline-flex items-start gap-2 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/50 text-sky-800 dark:text-sky-300 text-xs px-3 py-1.5 rounded-xl font-medium"></div>
@@ -814,7 +886,7 @@
                     <i class="fa-solid fa-xmark text-xl"></i>
                 </button>
             </div>
-            <div class="p-4 sm:p-6 overflow-y-auto custom-scrollbar space-y-4">
+            <div id="aboutModalScrollBody" class="p-4 sm:p-6 overflow-y-auto custom-scrollbar space-y-4">
                 <div>
                     <p class="text-base font-bold text-slate-900 dark:text-white" data-content="updates.about.appName"></p>
                     <p class="mt-1.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed" data-content="updates.about.description"></p>
@@ -853,18 +925,27 @@
     <script>
         'use strict';
 
+        // Отключаем восстановление позиции прокрутки браузером/WebView при
+        // переходах и перезагрузке — приложением управляет функция resetWindowScroll.
+        if ('scrollRestoration' in history) {
+            try { history.scrollRestoration = 'manual'; } catch (err) { /* ignore */ }
+        }
+
         // ------------------------------------------------------------------
         // Состояние приложения
         // ------------------------------------------------------------------
         const state = {
             content: null,
             pdd: [],
+            rights: [],
             fz: [],
             orderData: null,
             pddMeta: {},
+            rightsMeta: {},
             fzMeta: {},
             ordersMeta: {},
             filterPdd: 'all',
+            filterRights: 'all',
             filterFz: 'all',
             currentPage: 'pdd',
             textToCopy: '',
@@ -909,6 +990,7 @@
 
         // DOM-элементы
         const gridPdd = document.getElementById('articlesGridPdd');
+        const gridRights = document.getElementById('articlesGridRights');
         const gridFz = document.getElementById('articlesGridFz');
         const orderDocument = document.getElementById('orderDocument');
         const orderMetaCard = document.getElementById('orderMetaCard');
@@ -918,19 +1000,24 @@
         const orderSearchSummary = document.getElementById('orderSearchSummary');
         const clearOrderSearchBtn = document.getElementById('clearOrderSearchBtn');
         const searchInputPdd = document.getElementById('searchInputPdd');
+        const searchInputRights = document.getElementById('searchInputRights');
         const searchInputFz = document.getElementById('searchInputFz');
         const searchInputOrders = document.getElementById('searchInputOrders');
         const loadingPdd = document.getElementById('loadingPdd');
+        const loadingRights = document.getElementById('loadingRights');
         const loadingFz = document.getElementById('loadingFz');
         const loadingOrders = document.getElementById('loadingOrders');
         const errorPdd = document.getElementById('errorPdd');
+        const errorRights = document.getElementById('errorRights');
         const errorFz = document.getElementById('errorFz');
         const errorOrders = document.getElementById('errorOrders');
         const noResultsPdd = document.getElementById('noResultsPdd');
+        const noResultsRights = document.getElementById('noResultsRights');
         const noResultsFz = document.getElementById('noResultsFz');
         const noResultsOrders = document.getElementById('noResultsOrders');
 
         const modal = document.getElementById('detailModal');
+        const modalScrollBody = document.getElementById('modalScrollBody');
         const modalArticleId = document.getElementById('modalArticleId');
         const modalArticleTitle = document.getElementById('modalArticleTitle');
         const modalArticleMeta = document.getElementById('modalArticleMeta');
@@ -1084,6 +1171,16 @@
                 ).join('');
         }
 
+        function renderRightsFilters() {
+            const el = document.getElementById('rightsFilters');
+            if (!el) return;
+            const filters = getContent('rights.filters', []);
+            el.innerHTML = `<span class="text-blue-200/90 whitespace-nowrap font-medium mr-1 flex-shrink-0"><i class="fa-solid fa-filter mr-1"></i> ${escapeHtml(getContent('rights.filtersLabel', ''))}</span>` +
+                (Array.isArray(filters) ? filters : []).map((f, idx) =>
+                    `<button type="button" data-filter-rights="${escapeHtml(f.value)}" class="filter-btn-rights filter-chip${idx === 0 ? ' active' : ''} px-2.5 py-1 rounded-lg whitespace-nowrap flex-shrink-0">${f.icon ? `<i class="fa-solid ${escapeHtml(f.icon)} mr-1"></i>` : ''}${escapeHtml(f.label)}</button>`
+                ).join('');
+        }
+
         function renderFzFilters() {
             const el = document.getElementById('fzFilters');
             if (!el) return;
@@ -1153,7 +1250,91 @@
         // ------------------------------------------------------------------
         // Навигация между страницами
         // ------------------------------------------------------------------
-        const PAGE_IDS = ['pdd', 'fz', 'map', 'policy', 'orders'];
+        // Сброс прокрутки должен быть мгновенным и срабатывать после перерисовки:
+        // на мобильных браузерах/WebView присвоение scrollTop до отрисовки нового
+        // экрана или во время инерции может игнорироваться/откатываться.
+        const scheduleScrollFrame = (typeof requestAnimationFrame === 'function')
+            ? (fn) => requestAnimationFrame(fn)
+            : (fn) => setTimeout(fn, 16);
+        const elementScrollResetTokens = new WeakMap();
+        let windowScrollResetToken = 0;
+
+        function setElementScrollZero(el) {
+            if (!el) return;
+            try { el.scrollTop = 0; el.scrollLeft = 0; } catch (err) { /* ignore */ }
+            try {
+                if (typeof el.scrollTo === 'function') {
+                    el.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+                }
+            } catch (err) {
+                try { if (typeof el.scrollTo === 'function') el.scrollTo(0, 0); } catch (err2) { /* ignore */ }
+            }
+        }
+
+        function resetElementScroll(el) {
+            if (!el) return;
+            const token = (elementScrollResetTokens.get(el) || 0) + 1;
+            elementScrollResetTokens.set(el, token);
+            setElementScrollZero(el);
+            scheduleScrollFrame(() => {
+                if (elementScrollResetTokens.get(el) !== token) return;
+                setElementScrollZero(el);
+                scheduleScrollFrame(() => {
+                    if (elementScrollResetTokens.get(el) !== token) return;
+                    setElementScrollZero(el);
+                });
+            });
+            setTimeout(() => {
+                if (elementScrollResetTokens.get(el) !== token) return;
+                setElementScrollZero(el);
+            }, 0);
+        }
+
+        function resetWindowScrollNow() {
+            const docEl = document.documentElement;
+            const body = document.body;
+            const scrollingEl = document.scrollingElement || docEl;
+            const prevBehavior = docEl ? docEl.style.scrollBehavior : '';
+            if (docEl) docEl.style.scrollBehavior = 'auto';
+            try {
+                try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch (err) { /* старые WebView */ }
+                try { window.scrollTo(0, 0); } catch (err) { /* ignore */ }
+                if (scrollingEl) {
+                    scrollingEl.scrollTop = 0;
+                    scrollingEl.scrollLeft = 0;
+                }
+                if (docEl) {
+                    docEl.scrollTop = 0;
+                    docEl.scrollLeft = 0;
+                }
+                if (body) {
+                    body.scrollTop = 0;
+                    body.scrollLeft = 0;
+                }
+            } catch (err) {
+                /* ignore */
+            } finally {
+                if (docEl) docEl.style.scrollBehavior = prevBehavior;
+            }
+        }
+
+        function resetWindowScroll() {
+            const token = ++windowScrollResetToken;
+            resetWindowScrollNow();
+            scheduleScrollFrame(() => {
+                if (token !== windowScrollResetToken) return;
+                resetWindowScrollNow();
+                scheduleScrollFrame(() => {
+                    if (token !== windowScrollResetToken) return;
+                    resetWindowScrollNow();
+                });
+            });
+            setTimeout(() => {
+                if (token !== windowScrollResetToken) return;
+                resetWindowScrollNow();
+            }, 0);
+        }
+        const PAGE_IDS = ['pdd', 'rights', 'fz', 'map', 'policy', 'orders'];
         function pageFromLocation() {
             const raw = String(location.hash || '').replace(/^#\/?/, '');
             return PAGE_IDS.includes(raw) ? raw : 'pdd';
@@ -1163,6 +1344,7 @@
             state.currentPage = page;
             const pageEls = {
                 pdd: document.getElementById('pagePdd'),
+                rights: document.getElementById('pageRights'),
                 fz: document.getElementById('pageFz'),
                 map: document.getElementById('pageMap'),
                 policy: document.getElementById('pagePolicy'),
@@ -1170,6 +1352,7 @@
             };
             const navEls = {
                 pdd: document.getElementById('navBtnPdd'),
+                rights: document.getElementById('navBtnRights'),
                 fz: document.getElementById('navBtnFz'),
                 map: document.getElementById('navBtnMap'),
                 policy: document.getElementById('navBtnPolicy'),
@@ -1184,7 +1367,7 @@
                 if (navEls[id]) navEls[id].classList.toggle('active', show);
             });
             if (!(opts && opts.noScroll)) {
-                window.scrollTo({ top: 0, behavior: (opts && opts.instant) ? 'auto' : 'smooth' });
+                resetWindowScroll();
             }
             if (page !== 'map') {
                 pauseGeoWatch();
@@ -1213,7 +1396,7 @@
             if (!PAGE_IDS.includes(page)) page = 'pdd';
             const fromHistory = !!(opts && opts.fromHistory);
             if (page === state.currentPage && !fromHistory) {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                resetWindowScroll();
                 return;
             }
             applyPage(page, { instant: fromHistory });
@@ -1299,6 +1482,21 @@
             });
         }
 
+        const RIGHTS_ORDER = ['Конституция РФ ст. 51', '25.1', '25.2', '25.6', '25.7', '17.9', '27.13 ч.10', '27.13 ч.11'];
+        function sortRightsItems(items) {
+            return items.slice().sort((x, y) => {
+                const ix = RIGHTS_ORDER.indexOf(x && x.id);
+                const iy = RIGHTS_ORDER.indexOf(y && y.id);
+                const ax = ix < 0 ? 999 : ix;
+                const ay = iy < 0 ? 999 : iy;
+                if (ax !== ay) return ax - ay;
+                const kx = pddSortKey(x);
+                const ky = pddSortKey(y);
+                if (kx.law !== ky.law) return kx.law - ky.law;
+                return cmpNumArrays(kx.art, ky.art) || cmpNumArrays(kx.part, ky.part);
+            });
+        }
+
         function fzSortKey(item) {
             const n = Number(item && item.number);
             if (Number.isFinite(n)) return n;
@@ -1368,6 +1566,61 @@
 
             noResultsPdd.classList.toggle('hidden', visible !== 0);
             noResultsPdd.classList.toggle('flex', visible === 0);
+        }
+
+        function renderRights() {
+            const query = norm(searchInputRights.value.trim());
+            gridRights.innerHTML = '';
+            let visible = 0;
+
+            state.rights.forEach(item => {
+                const haystack = norm([
+                    item.id, item.label, item.law, item.title, item.desc,
+                    item.pdd, item.fullText, item.note,
+                    itemFabulas(item).map(f => `${f.part} ${f.fabula}`).join(' '),
+                    sanctionsToText(item), (item.tags || []).join(' '), item.category || ''
+                ].join(' '));
+                const matchesSearch = !query || haystack.includes(query);
+
+                let matchesFilter = true;
+                if (state.filterRights !== 'all') matchesFilter = item.category === state.filterRights;
+
+                if (!matchesSearch || !matchesFilter) return;
+
+                visible++;
+                const card = document.createElement('div');
+                card.className = 'bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm hover:shadow-lg border border-blue-100/80 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-800 flex flex-col justify-between transition-all cursor-pointer group focus:outline-none focus:ring-2 focus:ring-blue-500/40';
+                card.tabIndex = 0;
+                card.setAttribute('role', 'button');
+                card.setAttribute('aria-label', fmt(getContent('shared.cards.ariaLabel', ''), { id: item.label || item.id, title: item.title }));
+
+                const badgesHtml = (item.tags || []).map(tag => getBadgeHtml(tag, item)).join('');
+
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-start justify-between mb-2.5 gap-2">
+                            <span class="bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-sky-300 border border-blue-100 dark:border-blue-900/50 text-[11px] sm:text-xs font-extrabold px-2.5 py-1 rounded-lg whitespace-nowrap">${escapeHtml(item.label || fmt(getContent('shared.cards.articleShort', ''), { id: item.id }))}</span>
+                            <div class="flex flex-wrap gap-1 justify-end">${badgesHtml}</div>
+                        </div>
+                        <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white group-hover:text-blue-700 dark:group-hover:text-sky-300 transition-colors mb-2 leading-snug">${escapeHtml(keepNumbersTogether(item.title))}</h3>
+                        ${item.pdd ? `<div class="inline-flex items-start gap-1.5 bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 text-[11px] font-medium px-2.5 py-1 rounded-lg mb-2.5 border border-sky-100 dark:border-sky-900/40"><i class="fa-solid fa-bookmark text-[10px] mt-0.5"></i><span>${escapeHtml(getContent('shared.cards.pddNorm'))}: ${escapeHtml(keepNumbersTogether(item.pdd))}</span></div>` : ''}
+                        <p class="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mb-3 leading-relaxed">${escapeHtml(keepNumbersTogether(item.desc))}</p>
+                    </div>
+                    <div class="pt-2.5 border-t border-blue-50 dark:border-slate-800 flex items-center justify-between text-xs text-blue-700 dark:text-sky-400 font-semibold">
+                        <span><i class="fa-solid fa-scale-balanced mr-1.5"></i>${escapeHtml(getContent('rights.cardFooter', ''))}</span>
+                        <i class="fa-solid fa-arrow-right text-blue-500 dark:text-sky-500 group-hover:translate-x-1 transition-transform"></i>
+                    </div>
+                `;
+                const open = () => openModalRights(item);
+                card.addEventListener('click', open);
+                card.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+                });
+                gridRights.appendChild(card);
+            });
+
+            noResultsRights.classList.toggle('hidden', visible !== 0);
+            noResultsRights.classList.toggle('flex', visible === 0);
         }
 
         function renderFz() {
@@ -1695,6 +1948,10 @@
             document.body.classList.add('overflow-hidden');
             if (isNativeMapActive()) syncNativeMapBounds(false);
             closeModalBtn.focus({ preventScroll: true });
+            // Сбрасываем внутреннюю прокрутку уже после показа модалки:
+            // пока контейнер скрыт (display:none), присвоение scrollTop в WebView игнорируется.
+            resetElementScroll(modalScrollBody);
+            resetElementScroll(modalArticleMainText);
             // Отдельная запись истории: системная/браузерная «Назад» закроет модалку
             if (!(history.state && history.state.modal)) {
                 try { history.pushState({ page: state.currentPage, modal: true }, '', '#' + state.currentPage); } catch (err) { /* ignore */ }
@@ -1727,6 +1984,30 @@
                     : getContent('pdd.modal.textHeaderFabula', ''),
                 mainText: isProcedure ? (item.fullText || item.fabula) : item.fabula,
                 fabulas: isProcedure ? [] : itemFabulas(item)
+            });
+        }
+
+        function getRightsEdition(law) {
+            const source = String((state.rightsMeta && state.rightsMeta.source) || '');
+            const parts = source.split(/,\s*/);
+            const found = parts.find(part => part.trim().startsWith(String(law || '')));
+            return found ? found.trim() : String(law || '');
+        }
+
+        function openModalRights(item) {
+            modalPddTitle.textContent = getContent('rights.modal.pddTitle', '');
+            if (item.pdd) {
+                modalArticlePdd.innerHTML = `<i class="fa-solid fa-bookmark text-sky-600 dark:text-sky-400 mt-0.5 flex-shrink-0"></i><span>${escapeHtml(keepNumbersTogether(item.pdd))}</span>`;
+                modalPddContainer.classList.remove('hidden');
+            } else {
+                modalPddContainer.classList.add('hidden');
+            }
+            fillCommonModal(item, {
+                idText: item.label || fmt(getContent('shared.cards.articleFull', ''), { id: item.id }),
+                metaText: getRightsEdition(item.law),
+                textHeader: getContent('rights.modal.textHeader', ''),
+                mainText: item.fullText || item.fabula,
+                fabulas: []
             });
         }
 
@@ -2635,7 +2916,7 @@
                 try {
                     mapLibre.easeTo({
                         center: [pos.lon, pos.lat],
-                        zoom: needZoom ? 14 : mapLibre.getZoom(),
+                        zoom: needZoom ? appZoomToMapLibre(14) : mapLibre.getZoom(),
                         duration: 320
                     });
                 } catch (err) { /* ignore */ }
@@ -2684,6 +2965,14 @@
                 return;
             }
             mapOverview.classList.remove('hidden');
+            const overviewFile = (preferHdMapAssets() && meta.file_2x)
+                ? meta.file_2x
+                : (meta.file || 'surgut-250km-googlelike.png');
+            const overviewBg = `url("./assets/map/${overviewFile}")`;
+            if (mapOverview.dataset.bgFile !== overviewFile) {
+                mapOverview.dataset.bgFile = overviewFile;
+                mapOverview.style.backgroundImage = overviewBg;
+            }
             const baseZoom = Number(meta.scale && meta.scale.zoom) || 8;
             const scale = Math.pow(2, z - baseZoom);
             const west = Number(meta.coverage.west_lon);
@@ -2705,7 +2994,7 @@
                 const range = set.ranges && set.ranges[String(z)];
                 if (range && x >= range.xMin && x <= range.xMax && y >= range.yMin && y <= range.yMax) {
                     return {
-                        url: String(set.path).replace('{z}', z).replace('{x}', x).replace('{y}', y),
+                        url: offlineSetTileUrl(set, z, x, y),
                         z, x, y, exact: true
                     };
                 }
@@ -2725,7 +3014,7 @@
                     const range = set.ranges && set.ranges[String(oz)];
                     if (range && ax >= range.xMin && ax <= range.xMax && ay >= range.yMin && ay <= range.yMax) {
                         return {
-                            url: String(set.path).replace('{z}', oz).replace('{x}', ax).replace('{y}', ay),
+                            url: offlineSetTileUrl(set, oz, ax, ay),
                             z: oz, x: ax, y: ay, exact: false
                         };
                     }
@@ -2765,7 +3054,7 @@
                     for (let ax = ax0; ax <= ax1; ax++) {
                         for (let ay = ay0; ay <= ay1; ay++) {
                             out.push({
-                                url: String(set.path).replace('{z}', oz).replace('{x}', ax).replace('{y}', ay),
+                                url: offlineSetTileUrl(set, oz, ax, ay),
                                 z: oz, x: ax, y: ay, exact: false
                             });
                             covered++;
@@ -3295,6 +3584,28 @@
         let mapLibreRetryDelay = 2500;
         let mapLibreOnlineErrorCount = 0;
         let mapLibreUiRaf = null;
+        // MapLibre использует мировой тайл 512 px, а наша карта/тайлы — 256 px:
+        // zoom MapLibre = наш zoom - 1. Без этого тайлы рисуются растянутыми в 2 раза.
+        const MAPLIBRE_ZOOM_DELTA = -1;
+        function appZoomToMapLibre(z) { return Number(z) + MAPLIBRE_ZOOM_DELTA; }
+        function mapLibreZoomToApp(z) { return Number(z) - MAPLIBRE_ZOOM_DELTA; }
+        function mapLibreTileOverscale() {
+            return (Number(window.devicePixelRatio) || 1) > 2.05 ? 1 : 0;
+        }
+        function mapLibreRemoteOverscale() {
+            const dpr = Number(window.devicePixelRatio) || 1;
+            if (dpr > 2.5) return 2;
+            if (dpr > 1.25) return 1;
+            return 0;
+        }
+        function preferHdMapAssets() {
+            return (Number(window.devicePixelRatio) || 1) >= 1.5;
+        }
+        function offlineSetTileUrl(set, z, x, y) {
+            if (!set) return '';
+            const template = (preferHdMapAssets() && set.path_2x) ? set.path_2x : set.path;
+            return String(template || '').replace('{z}', z).replace('{x}', x).replace('{y}', y);
+        }
 
         // ------------------------------------------------------------------
         // Удалённый пакет детальных тайлов региона (папка map-region/ в GitHub):
@@ -3572,10 +3883,12 @@
             return [west, latOfY(range.yMax + 1), east, latOfY(range.yMin)];
         }
 
-        function buildMapLibreOfflineStyle(meta) {
-            if (meta && mapLibreStyleOfflineCache) return JSON.parse(JSON.stringify(mapLibreStyleOfflineCache));
+        function buildMapLibreOfflineStyle(meta, opts) {
+            const deferRemote = !!(opts && opts.deferRemote);
+            if (!deferRemote && meta && mapLibreStyleOfflineCache) return JSON.parse(JSON.stringify(mapLibreStyleOfflineCache));
             const cov = getMapCoverage();
             if (!cov) return null;
+            const overscale = mapLibreTileOverscale();
             const style = {
                 version: 8,
                 name: 'gai-offline',
@@ -3599,7 +3912,7 @@
                 id: 'local-overview',
                 type: 'raster',
                 source: 'local-overview',
-                minzoom: MAP_MIN_ZOOM,
+                minzoom: MAP_MIN_ZOOM + MAPLIBRE_ZOOM_DELTA,
                 maxzoom: 10,
                 paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' }
             });
@@ -3616,20 +3929,27 @@
                     const range = set.ranges[String(z)];
                     if (!range) return;
                     const sourceId = 'local-' + setName + '-z' + z;
+                    // Область (+250 км) есть только на z10: уменьшенный tileSize заставляет
+                    // MapLibre брать z10-тайлы уже с z9, а не растягивать обзорную картинку.
+                    const tileSize = setName === 'region' ? 128 : (256 >> overscale);
                     style.sources[sourceId] = {
                         type: 'raster',
                         tiles: [mapLibreAbsUrl(template)],
-                        tileSize: 256,
+                        tileSize,
                         minzoom: z,
                         maxzoom: z,
                         bounds: mapTileRangeToBounds(range, z)
                     };
+                    const minz = setName === 'region'
+                        ? (MAP_MIN_ZOOM + MAPLIBRE_ZOOM_DELTA)
+                        : (z - overscale - 1);
+                    const maxz = (setName === 'region' || z === mapMaxZoom()) ? 24 : (z - overscale);
                     group.push({
                         id: sourceId,
                         type: 'raster',
                         source: sourceId,
-                        minzoom: z,
-                        maxzoom: (setName === 'region' || z === mapMaxZoom()) ? 24 : z + 1,
+                        minzoom: minz,
+                        maxzoom: maxz,
                         paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' }
                     });
                 });
@@ -3637,28 +3957,33 @@
             });
             const legacyRemoteLayers = [];
             const legacyCfg = getRemoteMapCfg();
-            if (legacyCfg) {
+            const rr = regionRemoteManifest;
+            const hasRegionRemote = !!(rr && rr.templates && rr.templates.length);
+            if (!deferRemote && legacyCfg) {
                 ensureRegionProtocol();
+                const remoteOverscale = mapLibreRemoteOverscale();
                 style.sources['legacy-remote'] = {
                     type: 'raster',
                     tiles: ['gai-osm://tile/{z}/{x}/{y}'],
-                    tileSize: 256,
+                    tileSize: 256 >> remoteOverscale,
                     minzoom: legacyCfg.minZ,
-                    maxzoom: legacyCfg.maxZ,
+                    maxzoom: Math.min(19, legacyCfg.maxZ + remoteOverscale),
                     bounds: [cov.west, cov.south, cov.east, cov.north]
                 };
+                // Если есть map-region z11–z12 (512px), удалённые тайлы z13+ рисуем
+                // поверх растянутого z12, но не перекрываем ими более чёткие z11–z12.
+                const legacyStartAppZ = hasRegionRemote ? Math.max(legacyCfg.minZ, 13) : legacyCfg.minZ;
                 legacyRemoteLayers.push({
                     id: 'legacy-remote',
                     type: 'raster',
                     source: 'legacy-remote',
-                    minzoom: legacyCfg.minZ,
+                    minzoom: legacyStartAppZ + MAPLIBRE_ZOOM_DELTA,
                     maxzoom: 24,
                     paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' }
                 });
             }
             const remoteRegionLayers = [];
-            const rr = regionRemoteManifest;
-            if (rr && rr.templates && rr.templates.length) {
+            if (!deferRemote && hasRegionRemote) {
                 ensureRegionProtocol();
                 const zooms = Object.keys(rr.ranges).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
                 const maxRz = zooms[zooms.length - 1];
@@ -3669,7 +3994,7 @@
                     style.sources[sourceId] = {
                         type: 'raster',
                         tiles: ['gai-region://tile/{z}/{x}/{y}'],
-                        tileSize: rr.tileSize || 256,
+                        tileSize: (rr.tileSize || 256) >> overscale,
                         minzoom: z,
                         maxzoom: z,
                         bounds: mapTileRangeToBounds(range, z)
@@ -3678,13 +4003,15 @@
                         id: sourceId,
                         type: 'raster',
                         source: sourceId,
-                        minzoom: z,
-                        maxzoom: z === maxRz ? 24 : z + 1,
+                        minzoom: z - overscale - 1,
+                        maxzoom: z === maxRz ? 24 : (z - overscale),
                         paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' }
                     });
                 });
             }
-            const remoteLayers = [...legacyRemoteLayers, ...remoteRegionLayers];
+            // z11–z12 пакета map-region снизу, удалённые z13+ поверх него: вне Сургута
+            // выше z12 не остаётся растянутого z12, а офлайн z12 остаётся фолбэком.
+            const remoteLayers = [...remoteRegionLayers, ...legacyRemoteLayers];
             if (remoteLayers.length) {
                 if (setLayerGroups.length > 1) {
                     // базовый регион z10 -> fallback OSM-источники -> пакет region (z11+) -> локальный Сургут
@@ -3697,8 +4024,47 @@
             } else {
                 setLayerGroups.forEach((group) => style.layers.push(...group));
             }
-            mapLibreStyleOfflineCache = style;
+            if (!deferRemote) mapLibreStyleOfflineCache = style;
             return JSON.parse(JSON.stringify(style));
+        }
+
+        function addMapLibreDeferredRemoteLayers(map, attempt) {
+            if (!map || !window.maplibregl) return;
+            const tries = attempt || 0;
+            if (typeof map.isStyleLoaded === 'function' && !map.isStyleLoaded()) {
+                if (tries < 8) {
+                    setTimeout(() => {
+                        if (mapLibre === map && mapLibreMode === 'offline') {
+                            addMapLibreDeferredRemoteLayers(map, tries + 1);
+                        }
+                    }, 250);
+                }
+                return;
+            }
+            const full = buildMapLibreOfflineStyle(state.mapMeta);
+            if (!full || !full.sources || !Array.isArray(full.layers)) return;
+            const isRemoteSourceId = (id) => id === 'legacy-remote' || String(id).startsWith('region-remote-');
+            for (const id of Object.keys(full.sources)) {
+                if (!isRemoteSourceId(id) || map.getSource(id)) continue;
+                try { map.addSource(id, full.sources[id]); } catch (err) { /* ignore */ }
+            }
+            const remoteLayerIds = new Set(full.layers
+                .filter((layer) => layer && (layer.id === 'legacy-remote' || String(layer.id).startsWith('region-remote-')))
+                .map((layer) => layer.id));
+            if (!remoteLayerIds.size) return;
+            let beforeId = null;
+            const firstRemoteIdx = full.layers.findIndex((layer) => layer && remoteLayerIds.has(layer.id));
+            for (let i = firstRemoteIdx + 1; i < full.layers.length; i++) {
+                const id = full.layers[i] && full.layers[i].id;
+                if (id && !remoteLayerIds.has(id)) { beforeId = id; break; }
+            }
+            for (const layer of full.layers) {
+                if (!layer || !remoteLayerIds.has(layer.id) || map.getLayer(layer.id)) continue;
+                try {
+                    if (beforeId && map.getLayer(beforeId)) map.addLayer(layer, beforeId);
+                    else map.addLayer(layer);
+                } catch (err) { /* ignore */ }
+            }
         }
 
         async function getMapLibreOnlineStyle() {
@@ -3769,7 +4135,7 @@
                 try { mapLibre.resize(); } catch (err) { /* ignore */ }
             }
             const center = mapLibre.getCenter();
-            const z = mapLibre.getZoom();
+            const z = mapLibreZoomToApp(mapLibre.getZoom());
             state.mapCenter = { lat: center.lat, lon: center.lng };
             state.mapZoom = z;
 
@@ -3818,7 +4184,7 @@
         function onMapLibreMove() {
             if (!mapLibre) return;
             const center = mapLibre.getCenter();
-            const z = mapLibre.getZoom();
+            const z = mapLibreZoomToApp(mapLibre.getZoom());
             state.mapCenter = { lat: center.lat, lon: center.lng };
             state.mapZoom = z;
             scheduleMapLibreUi();
@@ -3840,7 +4206,7 @@
             if (!useOnline) {
                 ensureRegionProtocol();
                 try { await loadRegionManifest(); } catch (err) { /* ignore */ }
-                style = buildMapLibreOfflineStyle(state.mapMeta);
+                style = buildMapLibreOfflineStyle(state.mapMeta, { deferRemote: true });
             }
             if (!style || !mapLibre) return;
             mapLibreMode = useOnline ? 'online' : 'offline';
@@ -3866,6 +4232,11 @@
                 }, 4500);
             } else {
                 scheduleMapLibreOfflineRetry();
+                // Сетевые слои добавляем после отрисовки локальной карты: недоступный
+                // источник не должен блокировать загрузку/перерисовку офлайн-карты.
+                setTimeout(() => {
+                    if (mapLibre && mapLibreMode === 'offline') addMapLibreDeferredRemoteLayers(mapLibre);
+                }, 400);
             }
             scheduleMapLibreUi();
         }
@@ -3896,7 +4267,7 @@
             }
             if (!useOnline) {
                 try { await loadRegionManifest(); } catch (err) { /* ignore */ }
-                style = buildMapLibreOfflineStyle(meta);
+                style = buildMapLibreOfflineStyle(meta, { deferRemote: true });
             }
             if (!style) throw new Error('map style unavailable');
             const z = Math.max(MAP_MIN_ZOOM, Math.min(mapMaxZoom(), Number(state.mapZoom) || mapDefaultZoom()));
@@ -3904,9 +4275,9 @@
                 container: mapLibreEl,
                 style,
                 center: [state.mapCenter.lon, state.mapCenter.lat],
-                zoom: z,
-                minZoom: MAP_MIN_ZOOM,
-                maxZoom: mapMaxZoom(),
+                zoom: appZoomToMapLibre(z),
+                minZoom: appZoomToMapLibre(MAP_MIN_ZOOM),
+                maxZoom: appZoomToMapLibre(mapMaxZoom()),
                 maxBounds: [[cov.west, cov.south], [cov.east, cov.north]],
                 attributionControl: false,
                 dragRotate: false,
@@ -3929,7 +4300,7 @@
                 const c = mapLibre.getCenter();
                 const w = mapViewport ? mapViewport.clientWidth : 0;
                 const h = mapViewport ? mapViewport.clientHeight : 0;
-                scheduleRegionPrefetch(mapLibre.getZoom(), { lat: c.lat, lon: c.lng }, w, h);
+                scheduleRegionPrefetch(mapLibreZoomToApp(mapLibre.getZoom()), { lat: c.lat, lon: c.lng }, w, h);
             });
             map.on('dragstart', () => { state.mapFollow = false; state.mapAutoZoomed = true; });
             map.on('zoomstart', () => { state.mapAutoZoomed = true; });
@@ -3940,7 +4311,7 @@
                     if (done) return;
                     done = true;
                     reject(new Error('maplibre load timeout'));
-                }, 3500);
+                }, 9000);
                 map.once('load', () => {
                     if (done) return;
                     done = true;
@@ -3950,7 +4321,8 @@
             });
             mapLibreLastW = 0;
             mapLibreLastH = 0;
-            scheduleRegionPrefetch(map.getZoom(), { lat: map.getCenter().lat, lon: map.getCenter().lng },
+            if (!useOnline) addMapLibreDeferredRemoteLayers(map);
+            scheduleRegionPrefetch(mapLibreZoomToApp(map.getZoom()), { lat: map.getCenter().lat, lon: map.getCenter().lng },
                 mapViewport ? mapViewport.clientWidth : 0, mapViewport ? mapViewport.clientHeight : 0);
             if (mapLibreMode === 'online') {
                 mapLibreOnlineCheckTimer = setTimeout(() => {
@@ -4013,9 +4385,9 @@
             const center = state.mapCenter;
             if (center && Number.isFinite(center.lat) && Number.isFinite(center.lon)) {
                 const mc = mapLibre.getCenter();
-                const mz = mapLibre.getZoom();
+                const mz = mapLibreZoomToApp(mapLibre.getZoom());
                 if (Math.abs(mc.lat - center.lat) > 1e-7 || Math.abs(mc.lng - center.lon) > 1e-7 || Math.abs(mz - z) > 1e-3) {
-                    mapLibre.jumpTo({ center: [center.lon, center.lat], zoom: z });
+                    mapLibre.jumpTo({ center: [center.lon, center.lat], zoom: appZoomToMapLibre(z) });
                 }
             }
             updateMapLibreUi();
@@ -4145,12 +4517,12 @@
         function zoomMapBy(delta, clientX, clientY) {
             if (!state.mapMeta || !state.mapMeta.coverage) return;
             if (mapLibre) {
-                const z0 = mapLibre.getZoom();
+                const z0 = mapLibreZoomToApp(mapLibre.getZoom());
                 const next = Math.max(MAP_MIN_ZOOM, Math.min(mapMaxZoom(), Math.round(z0) + delta));
                 if (Math.abs(next - z0) < 1e-4) return;
                 state.mapZoom = next;
                 state.mapAutoZoomed = true;
-                mapLibre.easeTo({ zoom: next, duration: 180 });
+                mapLibre.easeTo({ zoom: appZoomToMapLibre(next), duration: 180 });
                 return;
             }
             const next = clampMapZoom(state.mapZoom + delta);
@@ -4715,7 +5087,7 @@
         }
 
         // Построение текста по результату (с учётом текущей точности GPS)
-        function buildKmPresentation(result, acc) {
+        function buildKmPresentationBase(result, acc) {
             const accText = formatAccuracy(acc);
             const poor = acc > GEO_ACCURACY_WARN_M;
             const kmc = getContent('map.km', {}) || {};
@@ -4851,6 +5223,25 @@
                 uiKind: 'warn',
                 status: templates.noneStatus || '',
                 meta: fmt(templates.noneMeta || '', { gpsNote })
+            };
+        }
+
+        // Дописывает населённый пункт к строке статуса, если точка внутри него
+        function appendSettlementSuffix(statusText, settlement) {
+            if (!settlement || !settlement.name) return statusText;
+            const suffixTpl = getContent('map.km.settlementSuffix', '');
+            if (!suffixTpl) return statusText;
+            const suffix = fmt(String(suffixTpl), { settlement: settlement.name });
+            return suffix ? `${statusText}${suffix}` : statusText;
+        }
+
+        function buildKmPresentation(result, acc) {
+            const view = buildKmPresentationBase(result, acc);
+            if (!view || !result || !result.settlement) return view;
+            return {
+                uiKind: view.uiKind,
+                status: appendSettlementSuffix(view.status, result.settlement),
+                meta: view.meta
             };
         }
 
@@ -5009,6 +5400,45 @@
         // ------------------------------------------------------------------
         // Локальная офлайн-база км-столбов и автодорог (www/data/road_offline.json)
         // ------------------------------------------------------------------
+        // Офлайн-список населённых пунктов (www/data/settlements.json): точки с радиусом по типу
+        function parseSettlements(raw) {
+            const list = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.places) ? raw.places : []);
+            const meta = raw && !Array.isArray(raw) && raw.meta && typeof raw.meta === 'object' ? raw.meta : {};
+            const radii = meta.radii_m && typeof meta.radii_m === 'object' ? meta.radii_m : {};
+            const places = [];
+            for (const item of list) {
+                if (!Array.isArray(item) || item.length < 4) continue;
+                const lat = Number(item[0]);
+                const lon = Number(item[1]);
+                const name = String(item[2] || '').trim();
+                const type = String(item[3] || '').trim();
+                if (!Number.isFinite(lat) || !Number.isFinite(lon) || !name) continue;
+                const radius = Number(radii[type]);
+                places.push({
+                    lat,
+                    lon,
+                    name,
+                    type,
+                    radius: Number.isFinite(radius) && radius > 0 ? radius : 1000
+                });
+            }
+            return places;
+        }
+
+        // Ближайший населённый пункт, в радиусе которого находится точка (или null)
+        function findSettlement(db, lat, lon) {
+            if (!db || !Array.isArray(db.places) || !db.places.length) return null;
+            let best = null;
+            for (const place of db.places) {
+                const dist = haversineMeters(lat, lon, place.lat, place.lon);
+                if (!(dist <= place.radius)) continue;
+                if (!best || dist < best.dist) {
+                    best = { name: place.name, type: place.type, dist };
+                }
+            }
+            return best;
+        }
+
         function parseRoadDb(raw) {
             if (!raw || !Array.isArray(raw.milestones) || !Array.isArray(raw.roads)) {
                 throw new Error('Некорректный формат офлайн-базы дорог');
@@ -5124,8 +5554,17 @@
 
         function loadRoadDb() {
             if (roadDbPromise) return roadDbPromise;
-            roadDbPromise = fetchDataJson('road_offline.json')
-                .then(raw => parseRoadDb(raw))
+            const roadPromise = fetchDataJson('road_offline.json');
+            const placesPromise = fetchDataJson('settlements.json').catch(err => {
+                console.warn('Офлайн-список населённых пунктов недоступен:', err);
+                return null;
+            });
+            roadDbPromise = Promise.all([roadPromise, placesPromise])
+                .then(([raw, rawPlaces]) => {
+                    const db = parseRoadDb(raw);
+                    db.places = parseSettlements(rawPlaces);
+                    return db;
+                })
                 .catch(err => {
                     console.warn('Локальная база дорог недоступна:', err);
                     roadDbPromise = null;
@@ -5354,11 +5793,15 @@
             setKmState('loading', getContent('map.km.templates.loadingStatus', ''), getContent('map.km.templates.loadingLocalMeta', ''));
 
             let localRoadFallback = null;
+            let kmDbForSettlement = null;
             try {
                 // 1. Офлайн-first: локальная база
                 const db = await loadRoadDb();
                 if (seq !== kmSeq) return;
+                kmDbForSettlement = db;
                 const localResult = lookupLocalKm(db, lat, lon, acc, heading);
+                const localSettlement = findSettlement(db, lat, lon);
+                if (localResult && localSettlement) localResult.settlement = localSettlement;
                 if (seq !== kmSeq) return;
 
                 // Км-столб, интерполяция или км-трасса — достаточно, Overpass не нужен
@@ -5433,6 +5876,7 @@
                     result = localRoadFallback;
                 }
                 if (result && result !== localRoadFallback) result.source = 'overpass';
+                if (result && !result.settlement && localSettlement) result.settlement = localSettlement;
 
                 if (seq !== kmSeq) return;
                 writeKmCache(lat, lon, result);
@@ -5442,6 +5886,15 @@
                 if (seq !== kmSeq) return;
                 const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
                 const cached = readKmCache(lat, lon, true);
+                const attachSettlement = (r) => {
+                    if (r && !r.settlement && kmDbForSettlement) {
+                        const s = findSettlement(kmDbForSettlement, lat, lon);
+                        if (s) r.settlement = s;
+                    }
+                    return r;
+                };
+                attachSettlement(cached);
+                attachSettlement(localRoadFallback);
                 const kmTemplates = getContent('map.km.templates', {}) || {};
                 const accText = formatAccuracy(acc);
                 const lowAcc = acc > GEO_ACCURACY_WARN_M
@@ -5472,7 +5925,7 @@
         // ------------------------------------------------------------------
         // База знаний: версии, проверка обновлений, загрузка обновлений
         // ------------------------------------------------------------------
-        const KB_DATA_FILES = ['content.json', 'pdd.json', 'fz.json', 'orders.json', 'road_offline.json'];
+        const KB_DATA_FILES = ['content.json', 'pdd.json', 'rights.json', 'fz.json', 'orders.json', 'road_offline.json', 'settlements.json'];
         const KB_IDB_NAME = 'gai-knowledge-base';
         const KB_IDB_STORE = 'kv';
         const KB_OVERRIDE_KEY = 'active-override';
@@ -5633,12 +6086,15 @@
                 case 'content.json':
                     return !!data.meta && typeof data.meta === 'object';
                 case 'pdd.json':
+                case 'rights.json':
                 case 'fz.json':
                     return Array.isArray(data.items) && data.items.length > 0;
                 case 'orders.json':
                     return !!data.order && Array.isArray(data.chapters);
                 case 'road_offline.json':
                     return Array.isArray(data.milestones) && Array.isArray(data.roads);
+                case 'settlements.json':
+                    return Array.isArray(data.places) && data.places.length > 0;
                 default:
                     return false;
             }
@@ -6284,8 +6740,10 @@
                 clearStatusEl.classList.add('hidden');
             }
             if (state.appInfo) updateAboutInfoView(state.appInfo);
+            const aboutScrollBody = document.getElementById('aboutModalScrollBody');
             aboutModal.classList.remove('hidden');
             aboutModal.classList.add('flex');
+            resetElementScroll(aboutScrollBody);
             if (!state.appInfo) {
                 getAppInfo().then(info => updateAboutInfoView(info)).catch(() => {});
             }
@@ -6458,6 +6916,7 @@
             state.content = data || {};
             applyContent();
             renderPddFilters();
+            renderRightsFilters();
             renderFzFilters();
             renderOrderToc();
         }
@@ -6468,6 +6927,14 @@
             errorPdd.classList.toggle('hidden', view !== 'error');
             errorPdd.classList.toggle('flex', view === 'error');
             gridPdd.classList.toggle('hidden', view !== 'ready');
+        }
+
+        function setRightsView(view) {
+            loadingRights.classList.toggle('hidden', view !== 'loading');
+            loadingRights.classList.toggle('flex', view === 'loading');
+            errorRights.classList.toggle('hidden', view !== 'error');
+            errorRights.classList.toggle('flex', view === 'error');
+            gridRights.classList.toggle('hidden', view !== 'ready');
         }
 
         function setFzView(view) {
@@ -6493,14 +6960,17 @@
 
         async function loadDatabase() {
             setPddView('loading');
+            setRightsView('loading');
             setFzView('loading');
             setOrdersView('loading');
             noResultsPdd.classList.add('hidden');
+            noResultsRights.classList.add('hidden');
             noResultsFz.classList.add('hidden');
             noResultsOrders.classList.add('hidden');
 
-            const [pddResult, fzResult, ordersResult] = await Promise.allSettled([
+            const [pddResult, rightsResult, fzResult, ordersResult] = await Promise.allSettled([
                 fetchDataJson('pdd.json'),
+                fetchDataJson('rights.json'),
                 fetchDataJson('fz.json'),
                 fetchDataJson('orders.json')
             ]);
@@ -6515,6 +6985,18 @@
             } else {
                 console.error('Ошибка загрузки pdd.json:', pddResult.reason);
                 setPddView('error');
+            }
+
+            if (rightsResult.status === 'fulfilled') {
+                const db = rightsResult.value || {};
+                state.rights = sortRightsItems(Array.isArray(db.items) ? db.items : []);
+                state.rightsMeta = db.meta || {};
+                document.getElementById('rightsCountBadge').textContent = plural(state.rights.length, getContent('rights.countForms', []));
+                setRightsView('ready');
+                renderRights();
+            } else {
+                console.error('Ошибка загрузки rights.json:', rightsResult.reason);
+                setRightsView('error');
             }
 
             if (fzResult.status === 'fulfilled') {
@@ -6540,7 +7022,7 @@
                 setOrdersView('error');
             }
 
-            const editions = [state.pddMeta.source, state.fzMeta.source].filter(Boolean);
+            const editions = [state.pddMeta.source, state.rightsMeta.source, state.fzMeta.source].filter(Boolean);
             if (editions.length) {
                 document.getElementById('footerSource').title = editions.join('; ');
             }
@@ -6650,8 +7132,8 @@
                 if (copyInfoEl) copyInfoEl.textContent = typographText(msg);
             }
 
-            if (tabVehicle) tabVehicle.addEventListener('click', () => setPolicyTab('vehicle'));
-            if (tabPerson) tabPerson.addEventListener('click', () => setPolicyTab('person'));
+            if (tabVehicle) tabVehicle.addEventListener('click', () => { setPolicyTab('vehicle'); resetWindowScroll(); });
+            if (tabPerson) tabPerson.addEventListener('click', () => { setPolicyTab('person'); resetWindowScroll(); });
 
             // Нормализация ввода: заглавные буквы, без пробелов (как требует маска НСИС)
             [vehicle.plate, vehicle.vin, vehicle.body, vehicle.chassis,
@@ -6898,8 +7380,9 @@
             setTimeout(() => { copyAllFabulasBtn.innerHTML = original; }, 2000);
         });
 
-        searchInputPdd.addEventListener('input', renderPdd);
-        searchInputFz.addEventListener('input', renderFz);
+        searchInputPdd.addEventListener('input', () => { renderPdd(); resetWindowScroll(); });
+        searchInputRights.addEventListener('input', () => { renderRights(); resetWindowScroll(); });
+        searchInputFz.addEventListener('input', () => { renderFz(); resetWindowScroll(); });
         // Поиск по приказу: debounce, чтобы не перерисовывать весь документ на каждый символ
         let orderSearchTimer = null;
         function cancelOrderRender() {
@@ -6913,6 +7396,7 @@
             orderSearchTimer = setTimeout(() => {
                 orderSearchTimer = null;
                 renderOrderDocument();
+                resetWindowScroll();
             }, 200);
         }
         if (searchInputOrders) searchInputOrders.addEventListener('input', scheduleOrderRender);
@@ -6923,6 +7407,7 @@
                     document.querySelectorAll(selector).forEach(b => b.classList.remove('active'));
                     btn.classList.add('active');
                     onSelect(btn.dataset[dataKey]);
+                    resetWindowScroll();
                 });
             });
         }
@@ -6931,6 +7416,13 @@
             initFilterButtons('.filter-btn-pdd', 'filterPdd', (value) => {
                 state.filterPdd = value;
                 renderPdd();
+            });
+        }
+
+        function bindRightsFilters() {
+            initFilterButtons('.filter-btn-rights', 'filterRights', (value) => {
+                state.filterRights = value;
+                renderRights();
             });
         }
 
@@ -6944,6 +7436,11 @@
         document.getElementById('resetSearchPdd').addEventListener('click', () => {
             searchInputPdd.value = '';
             document.querySelector('.filter-btn-pdd[data-filter-pdd="all"]').click();
+        });
+
+        document.getElementById('resetSearchRights').addEventListener('click', () => {
+            searchInputRights.value = '';
+            document.querySelector('.filter-btn-rights[data-filter-rights="all"]').click();
         });
 
         document.getElementById('resetSearchFz').addEventListener('click', () => {
@@ -6960,6 +7457,7 @@
             if (searchInputOrders) searchInputOrders.value = '';
             renderOrderDocument();
             setActiveOrderChip('order-doc-top');
+            resetWindowScroll();
         }
         const resetOrdersBtn = document.getElementById('resetSearchOrders');
         if (resetOrdersBtn) resetOrdersBtn.addEventListener('click', clearOrderSearch);
@@ -6984,14 +7482,18 @@
         }
 
         document.querySelectorAll('.retry-pdd').forEach(btn => btn.addEventListener('click', loadDatabase));
+        document.querySelectorAll('.retry-rights').forEach(btn => btn.addEventListener('click', loadDatabase));
         document.querySelectorAll('.retry-fz').forEach(btn => btn.addEventListener('click', loadDatabase));
         document.querySelectorAll('.retry-orders').forEach(btn => btn.addEventListener('click', loadDatabase));
         // ------------------------------------------------------------------
         // История вкладок и кнопка «Назад»
         // ------------------------------------------------------------------
         function initRouting() {
+            if ('scrollRestoration' in history) {
+                try { history.scrollRestoration = 'manual'; } catch (err) { /* ignore */ }
+            }
             const page = pageFromLocation();
-            applyPage(page, { instant: true, noScroll: true, skipGeo: true });
+            applyPage(page, { instant: true, skipGeo: true });
             try { history.replaceState({ page }, '', '#' + page); } catch (err) { /* ignore */ }
         }
         window.addEventListener('popstate', (event) => {
@@ -7079,6 +7581,7 @@
             loadRoadDb().catch(() => {});
             initRouting();
             bindPddFilters();
+            bindRightsFilters();
             bindFzFilters();
             bindOrderToc();
             initPolicyPage();

@@ -336,7 +336,7 @@ async function main() {
       flat.push(qLat, qLon);
       prevLat = qLat; prevLon = qLon;
     }
-    if (flat.length < 2) continue;
+    if (flat.length < 4) continue;
     keptPoints += flat.length / 2;
     roads.push([refs.id(ref), names.id(name), highways.id(highway), flat]);
   }
