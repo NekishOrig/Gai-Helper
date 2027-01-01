@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = 'gai-coap-v54';
+﻿const CACHE_NAME = 'gai-coap-v55';
 const CACHE_PREFIX = 'gai-coap-';
 const REMOTE_TILE_CACHE = 'gai-map-tiles-v3';
 const OLD_REMOTE_TILE_CACHES = ['gai-map-tiles-v1', 'gai-map-tiles-v2', 'gai-map-styled-v1'];
