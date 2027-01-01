@@ -96,7 +96,7 @@ final class NativeMapView: UIView {
         let fm = FileManager.default
         let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        return base.appendingPathComponent("GaiMapTilesV4", isDirectory: true)
+        return base.appendingPathComponent("GaiMapTilesV5", isDirectory: true)
     }()
     // Ограничение дискового кэша удалённых тайлов: как в SW (6000 файлов), плюс лимит по объёму.
     private static let remoteTileCacheMaxFiles = 6000
@@ -1139,7 +1139,7 @@ final class NativeMapView: UIView {
         let fm = FileManager.default
         let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        for name in ["GaiMapTilesV4", "GaiMapTilesV3"] {
+        for name in ["GaiMapTilesV5", "GaiMapTilesV4", "GaiMapTilesV3"] {
             let dir = base.appendingPathComponent(name, isDirectory: true)
             try? fm.removeItem(at: dir)
         }

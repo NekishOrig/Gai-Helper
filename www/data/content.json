@@ -79,7 +79,30 @@
       "fabulaLabel": "Фабула",
       "fabulaCopyTitle": "Копировать фабулу части",
       "fabulaCopyAria": "Копировать фабулу части {part}",
-      "defaultPart": "Основной состав"
+      "defaultPart": "Основной состав",
+      "fabulaGeo": {
+        "enabled": true,
+        "note": "Км и наименование а/д подставлены автоматически по геопозиции (≈ — приблизительное значение).",
+        "decimalSeparator": ",",
+        "substitutions": [
+          {
+            "placeholder": "[км]",
+            "source": "km",
+            "template": "≈ {km}",
+            "decimals": {
+              "milestone": 1,
+              "estimated": 1
+            },
+            "trimTrailingZeros": true
+          },
+          {
+            "placeholder": "[Наименование а/д]",
+            "source": "road",
+            "template": "{road}",
+            "stripPrefixPattern": "^(?:а/д|автодорога|автомобильная дорога|трасса|дорога)\\s+"
+          }
+        ]
+      }
     },
     "badges": {
       "deprivation": "Лишение прав",

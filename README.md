@@ -64,7 +64,7 @@ python scripts/build_region_pack.py --zooms 11,12
 
 После изменения `www/data/*.json` выполните `npm run data:versions`.
 
-© OpenStreetMap contributors (ODbL 1.0); стиль и локальные тайлы — [OpenFreeMap](https://openfreemap.org) Bright; удалённые детальные тайлы перебираются по источникам: `map-region/` (GitHub) → OpenStreetMap.de (OSM Carto) → OpenStreetMap Standard (с перекраской на устройстве) → CARTO Voyager (fallback без перекраски, © CARTO). Тайлы Google Maps не используются.
+© OpenStreetMap contributors (ODbL 1.0); стиль и локальные тайлы — [OpenFreeMap](https://openfreemap.org) Bright; удалённые детальные тайлы перебираются по источникам: `map-region/` (GitHub) → OpenStreetMap.de (OSM Carto) → OpenStreetMap Standard (с перекраской на устройстве). Тайлы Google Maps не используются.
 
 **Если нужно залить карту другого региона/области — пишите в личку на GitHub.**
 

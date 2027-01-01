@@ -25,8 +25,23 @@ public class NativeMapPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "unmount", returnType: CAPPluginReturnPromise)
     ]
 
+    private struct ScrollBoundsSnapshot {
+        let docTop: CGFloat
+        let vpLeft: CGFloat
+        let vpWidth: CGFloat
+        let vpHeight: CGFloat
+        let clipLeft: CGFloat
+        let clipTop: CGFloat
+        let clipRight: CGFloat
+        let clipBottom: CGFloat
+    }
+
     private var mapView: NativeMapView?
     private var destroyed = false
+    private var scrollSnapshot: ScrollBoundsSnapshot?
+    private var scrollObserver: NSKeyValueObservation?
+    private weak var observedScrollView: UIScrollView?
+    private var scrollBaseOffsetY: CGFloat = 0
 
     @objc func mount(_ call: CAPPluginCall) {
         DispatchQueue.main.async { [weak self] in
@@ -72,11 +87,14 @@ public class NativeMapPlugin: CAPPlugin, CAPBridgedPlugin {
                 view.cancelAnimations()
                 view.isHidden = true
             }
+            self.scrollSnapshot = nil
             call.resolve()
         }
     }
 
     deinit {
+        scrollObserver?.invalidate()
+        scrollObserver = nil
         let view = mapView
         mapView = nil
         if Thread.isMainThread {
@@ -126,6 +144,22 @@ public class NativeMapPlugin: CAPPlugin, CAPBridgedPlugin {
                 view.isHidden = true
                 webView.addSubview(view)
                 mapView = view
+                observedScrollView = webView.scrollView
+                scrollBaseOffsetY = webView.scrollView.contentOffset.y
+                if scrollObserver == nil {
+                    scrollObserver = webView.scrollView.observe(\.contentOffset, options: [.new]) { [weak self] scrollView, _ in
+                        guard let self = self, !self.destroyed, self.scrollSnapshot != nil else { return }
+                        let live = scrollView.contentOffset.y - self.scrollBaseOffsetY
+                        if Thread.isMainThread {
+                            self.applyScrollSnapshot(liveScroll: live)
+                        } else {
+                            DispatchQueue.main.async { [weak self] in
+                                guard let self = self, !self.destroyed, self.scrollSnapshot != nil else { return }
+                                self.applyScrollSnapshot(liveScroll: scrollView.contentOffset.y - self.scrollBaseOffsetY)
+                            }
+                        }
+                    }
+                }
             }
             call.resolve()
         } catch {
@@ -135,34 +169,88 @@ public class NativeMapPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private func handleSetBounds(_ call: CAPPluginCall) {
         let data = dictionary(call.jsObjectRepresentation) ?? [:]
-        guard let view = mapView, let superview = view.superview else {
+        guard let view = mapView, view.superview != nil else {
             call.resolve()
             return
         }
+        if data["pageVisible"] != nil, data["docTop"] != nil {
+            let pageVisible = boolValue(data["pageVisible"])
+            if !pageVisible {
+                scrollSnapshot = nil
+                view.isHidden = true
+                call.resolve()
+                return
+            }
+            let snap = ScrollBoundsSnapshot(
+                docTop: CGFloat(number(data["docTop"]) ?? 0),
+                vpLeft: CGFloat(number(data["vpLeft"]) ?? 0),
+                vpWidth: CGFloat(number(data["vpWidth"]) ?? 0),
+                vpHeight: CGFloat(number(data["vpHeight"]) ?? 0),
+                clipLeft: CGFloat(number(data["clipLeft"]) ?? 0),
+                clipTop: CGFloat(number(data["clipTop"]) ?? 0),
+                clipRight: CGFloat(number(data["clipRight"]) ?? 0),
+                clipBottom: CGFloat(number(data["clipBottom"]) ?? 0)
+            )
+            scrollSnapshot = snap
+            let live = (observedScrollView?.contentOffset.y ?? scrollBaseOffsetY) - scrollBaseOffsetY
+            applyScrollSnapshot(liveScroll: live)
+            call.resolve()
+            return
+        }
+        scrollSnapshot = nil
         let visible = boolValue(data["visible"])
         if !visible {
             view.isHidden = true
             call.resolve()
             return
         }
-        let x = CGFloat(number(data["x"]) ?? 0)
-        let y = CGFloat(number(data["y"]) ?? 0)
-        let w = CGFloat(number(data["width"]) ?? 0)
-        let h = CGFloat(number(data["height"]) ?? 0)
-        let offX = CGFloat(number(data["offsetX"]) ?? 0)
-        let offY = CGFloat(number(data["offsetY"]) ?? 0)
-        let vpW = CGFloat(number(data["viewportW"]) ?? 0)
-        let vpH = CGFloat(number(data["viewportH"]) ?? 0)
+        applyBoundsRect(
+            x: CGFloat(number(data["x"]) ?? 0),
+            y: CGFloat(number(data["y"]) ?? 0),
+            w: CGFloat(number(data["width"]) ?? 0),
+            h: CGFloat(number(data["height"]) ?? 0),
+            offX: CGFloat(number(data["offsetX"]) ?? 0),
+            offY: CGFloat(number(data["offsetY"]) ?? 0),
+            vpW: CGFloat(number(data["viewportW"]) ?? 0),
+            vpH: CGFloat(number(data["viewportH"]) ?? 0)
+        )
+        call.resolve()
+    }
+
+    private func applyScrollSnapshot(liveScroll: CGFloat) {
+        guard let view = mapView, let snap = scrollSnapshot else { return }
+        let vpTop = snap.docTop - liveScroll
+        let vpLeft = snap.vpLeft
+        let vpBottom = vpTop + snap.vpHeight
+        let left = max(vpLeft, snap.clipLeft)
+        let top = max(vpTop, snap.clipTop)
+        let right = min(vpLeft + snap.vpWidth, snap.clipRight)
+        let bottom = min(vpBottom, snap.clipBottom)
+        if right - left < 2 || bottom - top < 2 {
+            if !view.isHidden { view.isHidden = true }
+            return
+        }
+        applyBoundsRect(
+            x: left, y: top, w: right - left, h: bottom - top,
+            offX: vpLeft - left, offY: vpTop - top,
+            vpW: snap.vpWidth, vpH: snap.vpHeight
+        )
+    }
+
+    private func applyBoundsRect(x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat,
+                                 offX: CGFloat, offY: CGFloat, vpW: CGFloat, vpH: CGFloat) {
+        guard let view = mapView, let superview = view.superview else { return }
         if w < 1 || h < 1 || vpW < 1 || vpH < 1 {
             view.isHidden = true
-            call.resolve()
             return
         }
         view.frame = CGRect(x: x, y: y, width: max(1, w), height: max(1, h))
         let topFrame = abs(offY) < 0.6
         let leftFrame = abs(offX) < 0.6
-        let bottomFrame = abs(offY + h - vpH) < 0.6
-        let rightFrame = abs(offX + w - vpW) < 0.6
+        // локальная координата правого/нижнего края view = original + offset,
+        // поэтому совпадение с краем полного вьюпорта: h - offY == vpH, w - offX == vpW
+        let bottomFrame = abs(h - offY - vpH) < 0.6
+        let rightFrame = abs(w - offX - vpW) < 0.6
         let round = topFrame && leftFrame && bottomFrame && rightFrame
         view.setCornerFrame(top: topFrame, right: rightFrame, bottom: bottomFrame, left: leftFrame)
         view.setViewport(offX: offX, offY: offY, vpW: vpW, vpH: vpH, round: round)
@@ -170,7 +258,6 @@ public class NativeMapPlugin: CAPPlugin, CAPBridgedPlugin {
             view.isHidden = false
             superview.bringSubviewToFront(view)
         }
-        call.resolve()
     }
 
     private func handleSetState(_ call: CAPPluginCall) {

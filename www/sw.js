@@ -1,9 +1,11 @@
-﻿const CACHE_NAME = 'gai-coap-v47';
+﻿const CACHE_NAME = 'gai-coap-v49';
 const CACHE_PREFIX = 'gai-coap-';
-const REMOTE_TILE_CACHE = 'gai-map-tiles-v2';
-const OLD_REMOTE_TILE_CACHES = ['gai-map-tiles-v1'];
+const REMOTE_TILE_CACHE = 'gai-map-tiles-v3';
+const OLD_REMOTE_TILE_CACHES = ['gai-map-tiles-v1', 'gai-map-tiles-v2', 'gai-map-styled-v1'];
 const REMOTE_TILE_CACHE_LIMIT = 6000;
-const REMOTE_TILE_PATTERN = /^https:\/\/(tile\.openstreetmap\.org|tile\.openstreetmap\.de|[abc]\.basemaps\.cartocdn\.com\/rastertiles\/voyager)\/\d+\/\d+\/\d+\.png$/;
+// CARTO Voyager больше не отдаёт тайлы без API-ключа (вода «API KEY REQUIRED»),
+// поэтому в паттерне только OpenStreetMap-источники.
+const REMOTE_TILE_PATTERN = /^https:\/\/(tile\.openstreetmap\.org|tile\.openstreetmap\.de)\/\d+\/\d+\/\d+\.png$/;
 // Пакет детальных тайлов региона из папки map-region/ репозитория GitHub.
 const REGION_TILE_CACHE = 'gai-map-region-v1';
 const REGION_TILE_CACHE_LIMIT = 12000;

@@ -1296,6 +1296,7 @@ public class NativeMapView extends View {
         if (context == null) return;
         File filesDir = context.getFilesDir();
         if (filesDir == null) return;
+        deleteRecursive(new File(filesDir, "map-tiles-v5"));
         deleteRecursive(new File(filesDir, "map-tiles-v4"));
         deleteRecursive(new File(filesDir, "map-tiles-v3"));
     }
@@ -1314,7 +1315,7 @@ public class NativeMapView extends View {
     private File remoteTileFile(int level, int x, int y) {
         File base = remoteTileDir;
         if (base == null) {
-            base = new File(getContext().getFilesDir(), "map-tiles-v4");
+            base = new File(getContext().getFilesDir(), "map-tiles-v5");
             remoteTileDir = base;
         }
         return new File(new File(new File(base, String.valueOf(level)), String.valueOf(x)), y + ".png");
