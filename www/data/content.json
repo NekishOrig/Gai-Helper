@@ -77,7 +77,6 @@
       "noData": "Нет данных.",
       "noFabula": "Фабула не указана.",
       "fabulaLabel": "Фабула",
-      "fabulaPddPrefix": "Пункт ПДД: ",
       "fabulaCopyTitle": "Копировать фабулу части",
       "fabulaCopyAria": "Копировать фабулу части {part}",
       "defaultPart": "Основной состав",

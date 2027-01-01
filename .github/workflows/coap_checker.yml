@@ -1,0 +1,38 @@
+# TODO: автообновление сейчас является заглушкой.
+# В репозитории отсутствует scripts/checker.py (шаг ниже завершится ошибкой),
+# а scripts/update_coap.py лишь отправляет демо-отчёт в Telegram и не парсит
+# источники и не обновляет www/data/*.json. Секреты задаются только через
+# GitHub Actions Secrets.
+name: AI CoAP Update Agent
+
+on:
+  schedule:
+    # Запуск первого числа каждого месяца в 09:00 утра
+    - cron: '0 9 1 * *'
+  workflow_dispatch: # Возможность запустить вручную из интерфейса GitHub
+
+jobs:
+  update-articles:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Клонирование репозитория
+        uses: actions/checkout@v4
+
+      - name: Настройка Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Установка зависимостей
+        run: |
+          pip install requests beautifulsoup4
+
+      # TODO: scripts/checker.py отсутствует; заменить на реальный checker
+      # (после реализации) либо на scripts/update_coap.py, когда тот перестанет
+      # быть заглушкой.
+      - name: Запуск скрипта проверки обновлений
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python scripts/checker.py
