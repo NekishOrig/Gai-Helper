@@ -956,10 +956,14 @@ function validateContent() {
     } else {
       checkRequiredStrings(file, updates.release, [
         'availableTitle', 'availableText', 'autoDownloadingText', 'downloadedTitle', 'downloadedText',
-        'installButton', 'updateButton', 'openReleaseButton', 'downloading',
+        'installButton', 'updateButton', 'openReleaseButton', 'downloadApkButton', 'webAvailableText', 'downloading',
         'permissionRequired', 'downloadError', 'checkButton', 'checking',
         'upToDate', 'availableStatus', 'checkError'
       ], 'updates.release');
+      if (isNonEmptyString(updates.release.webAvailableText)
+          && !updates.release.webAvailableText.includes('{version}')) {
+        fail(file, 'updates.release.webAvailableText должен содержать плейсхолдер {version}');
+      }
       if (isNonEmptyString(updates.release.autoDownloadingText)
           && (!updates.release.autoDownloadingText.includes('{version}')
               || !updates.release.autoDownloadingText.includes('{percent}'))) {

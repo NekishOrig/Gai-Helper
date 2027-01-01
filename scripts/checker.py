@@ -122,37 +122,73 @@ def extract_snapshot(page_html: str) -> dict:
         "title": title,
         "edition": edition,
         "pending": pending,
+        "refs": refs,
         "refsSha256": refs_sha,
         "contentSha256": content_sha,
         "fingerprint": fingerprint,
     }
 
 
+def format_ref(ref: str) -> str:
+    """Превращает «от 01.02.2027 N 123-ФЗ» в «№ 123-ФЗ от 01.02.2027»."""
+    match = re.match(r"^от\s+(\d{2}\.\d{2}\.\d{4})\s+N\s+(.+)$", ref.strip())
+    if match:
+        return f"№ {match.group(2).strip()} от {match.group(1)}"
+    return ref.strip()
+
+
+def format_ref_list(refs: list[str], limit: int = 3) -> str:
+    shown = [format_ref(ref) for ref in refs[:limit]]
+    text = ", ".join(shown)
+    if len(refs) > limit:
+        text += f" и ещё {len(refs) - limit}"
+    return text
+
+
 def describe_changes(old: dict, new: dict) -> str:
+    """Формулирует понятное человеку описание изменений источника."""
     parts = []
     old_edition = old.get("edition") or ""
     new_edition = new.get("edition") or ""
     if old_edition != new_edition:
         if new_edition and old_edition:
-            parts.append(f"редакция: {old_edition} → {new_edition}")
+            parts.append(f"опубликована новая редакция от {new_edition} (ранее от {old_edition})")
         elif new_edition:
-            parts.append(f"указана редакция от {new_edition}")
+            parts.append(f"на странице указана редакция от {new_edition}")
         else:
-            parts.append("дата редакции больше не указана на странице")
+            parts.append(f"на странице больше не указана дата редакции (ранее от {old_edition})")
     if bool(old.get("pending")) != bool(new.get("pending")):
         if new.get("pending"):
-            parts.append("появилась редакция с изменениями, не вступившими в силу")
+            parts.append("на странице появилась редакция с изменениями, которые ещё не вступили в силу")
         else:
-            parts.append("снята пометка о редакции с изменениями, не вступившими в силу")
+            parts.append("снята пометка о редакции с изменениями, которые ещё не вступили в силу")
     if old.get("title") != new.get("title"):
-        parts.append("изменён заголовок страницы")
+        parts.append("уточнено название документа на странице")
     if old.get("refsSha256") != new.get("refsSha256"):
-        parts.append("изменился список изменяющих документов")
+        old_refs = old.get("refs")
+        new_refs = new.get("refs")
+        if isinstance(old_refs, list) and isinstance(new_refs, list):
+            old_set = {str(ref) for ref in old_refs}
+            new_set = {str(ref) for ref in new_refs}
+            added = sorted(new_set - old_set)
+            removed = sorted(old_set - new_set)
+            pieces = []
+            if added:
+                pieces.append(f"добавлены {format_ref_list(added)}")
+            if removed:
+                pieces.append(f"исключены {format_ref_list(removed)}")
+            if pieces:
+                parts.append("изменён перечень изменяющих документов: " + "; ".join(pieces))
+            else:
+                parts.append("обновлён перечень изменяющих документов")
+        else:
+            parts.append("обновлён перечень изменяющих документов")
     if old.get("contentSha256") != new.get("contentSha256"):
-        parts.append("изменился текст документа на странице")
+        parts.append("обновлён текст документа на странице (возможно, опубликованы поправки)")
     if not parts:
-        return "обнаружено изменение страницы источника"
-    return "; ".join(parts)
+        return "Обнаружено изменение страницы источника"
+    summary = "; ".join(parts)
+    return summary[0].upper() + summary[1:]
 
 
 def fetch_page(url: str, timeout: int) -> tuple[str, int]:
@@ -247,6 +283,14 @@ def run(config_path: Path, state_path: Path, output_path: Path, timeout: int, dr
                 print(f"[BASELINE] {sid}: {snapshot['title'][:90]}")
                 continue
             if prev.get("fingerprint") == snapshot["fingerprint"] and prev.get("url") == url:
+                # Обновляем сохранённый список изменяющих документов, если его ещё
+                # не было в состоянии (нужен для понятных формулировок изменений),
+                # без создания уведомления о самом изменении.
+                if isinstance(snapshot.get("refs"), list) and prev.get("refs") != snapshot.get("refs"):
+                    refreshed = dict(prev)
+                    refreshed["refs"] = snapshot["refs"]
+                    state["sources"][sid] = refreshed
+                    state_dirty = True
                 print(f"[OK] {sid}: изменений нет")
                 continue
             summary = describe_changes(prev, snapshot)

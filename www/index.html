@@ -6514,10 +6514,12 @@
             return String(value || '');
         }
         function releaseBannerIsDownloaded(version) {
-            return !!version && state.appReleaseDownloadedVersion === version;
+            // «Загружено / Установить» относится только к Android-нативу:
+            // в браузере и на iOS APK-установщик не используется.
+            return isAndroidNative() && !!version && state.appReleaseDownloadedVersion === version;
         }
         function releaseBannerIsDownloading(version) {
-            return !!version && state.appReleaseDownloading && state.appReleaseDownloadingVersion === version;
+            return isAndroidNative() && !!version && state.appReleaseDownloading && state.appReleaseDownloadingVersion === version;
         }
 
         function getCapacitorPlatform() {
@@ -6546,7 +6548,12 @@
         }
 
         function appReleaseActionLabel() {
-            return isAndroidNative() ? releaseText('updateButton') : releaseText('openReleaseButton');
+            if (isAndroidNative()) return releaseText('updateButton');
+            const release = state.appReleaseInfo;
+            if (!isNativeApp() && release && release.assetUrl && release.assetName) {
+                return releaseText('downloadApkButton');
+            }
+            return releaseText('openReleaseButton');
         }
 
         function appReleaseDownloadingLabel(percent) {
@@ -6623,7 +6630,12 @@
                     if (textEl) textEl.textContent = typographText(fmt(releaseText('autoDownloadingText'), { version: version || '', percent }));
                 } else {
                     if (titleEl) titleEl.textContent = typographText(fmt(releaseText('availableTitle'), { version: version || '' }));
-                    if (textEl) textEl.textContent = typographText(fmt(releaseText('availableText'), { current: currentVersion, version: version || '' }));
+                    const releaseInfo = state.appReleaseInfo;
+                    const useWebText = !isNativeApp() && releaseInfo && releaseInfo.assetUrl && releaseInfo.assetName;
+                    const textTemplate = useWebText
+                        ? releaseText('webAvailableText', releaseText('availableText'))
+                        : releaseText('availableText');
+                    if (textEl) textEl.textContent = typographText(fmt(textTemplate, { current: currentVersion, version: version || '' }));
                 }
             } else if (isKbDownload) {
                 if (titleEl) titleEl.textContent = typographText(bannerText('kbDownloadTitle'));
@@ -7406,6 +7418,31 @@
             }
         }
 
+        function downloadApkInBrowser(release) {
+            if (!release || !release.assetUrl) return false;
+            try {
+                const parsed = new URL(release.assetUrl, location.href);
+                if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+            } catch (err) {
+                return false;
+            }
+            try {
+                const link = document.createElement('a');
+                link.href = release.assetUrl;
+                link.download = release.assetName || 'Pamyatka-GAI.apk';
+                link.rel = 'noopener';
+                link.style.display = 'none';
+                document.body.appendChild(link);
+                link.click();
+                setTimeout(() => {
+                    try { link.remove(); } catch (err) { /* ignore */ }
+                }, 1000);
+                return true;
+            } catch (err) {
+                return false;
+            }
+        }
+
         async function startAppReleaseUpdate() {
             const release = state.appReleaseInfo;
             if (!release || !release.version) return { status: 'no_release' };
@@ -7457,6 +7494,13 @@
                     showKbUpdateError(releaseText('downloadError'));
                     return { status: 'error' };
                 }
+            }
+            // Веб-версия: сразу скачиваем APK по прямой ссылке на ассет релиза
+            // (без перехода на страницу GitHub). iOS и остальные случаи — ссылка на релиз.
+            if (!isNativeApp() && release.assetUrl && release.assetName && downloadApkInBrowser(release)) {
+                storageSet(APP_UPDATE_DISMISSED_KEY, release.version);
+                hideUpdateBanner();
+                return { status: 'download_started' };
             }
             await openExternalUrl(release.htmlUrl);
             hideUpdateBanner();

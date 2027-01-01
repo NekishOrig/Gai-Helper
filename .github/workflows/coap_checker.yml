@@ -1,5 +1,6 @@
 # Автоматическая сверка данных Gai Helper с правовыми источниками.
-# Запускается по расписанию (раз в сутки, 04:20 UTC) и вручную из интерфейса GitHub.
+# Запускается по расписанию (каждые 3 часа, в 17 минут) и вручную из интерфейса GitHub,
+# а также сразу при изменении списка источников или скрипта проверки.
 # Список источников: scripts/sources.json, состояние: scripts/checker_state.json,
 # результат для приложения: www/data/source_updates.json.
 # Уведомление пользователь получает внутри приложения (без Telegram и внешних каналов).
@@ -8,7 +9,13 @@ name: AI CoAP Data Check
 
 on:
   schedule:
-    - cron: '20 4 * * *' # ежедневно в 04:20 UTC (07:20 МСК)
+    - cron: '17 */3 * * *' # каждые 3 часа (00:17, 03:17, 06:17 ... UTC)
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/sources.json'
+      - 'scripts/checker.py'
+      - '.github/workflows/coap_checker.yml'
   workflow_dispatch: # ручной запуск из интерфейса GitHub
 
 permissions:
