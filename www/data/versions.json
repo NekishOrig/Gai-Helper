@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "2027.01.01.16",
-  "updated": "2027-01-01T13:42:43.804Z",
+  "version": "2027.01.01.17",
+  "updated": "2027-01-01T13:54:01.630Z",
   "baseUrl": "",
   "files": {
     "content.json": {
-      "sha256": "080973a15c454d71b7068b2d1f9915c9bf29cbe6fb98e29c0f7019ebec94ebcd",
-      "size": 49725
+      "sha256": "cf77e7ce5c3ef4db4e88eff0c72e5776ffee8b35c7d3a16c6dcace60c1d6e114",
+      "size": 49773
     },
     "pdd.json": {
-      "sha256": "bfa91bdd9e7e9944e5803c74ab20f9a39f90c16e3beebf6dd002765e549ad0be",
-      "size": 409824
+      "sha256": "ea4f06c80788b28c708413ae8659466c536b2ab4092060dfa6ea55d9c20aab8a",
+      "size": 418863
     },
     "rights.json": {
       "sha256": "7a937d95014fb0a0948288cf48a1fc33a9a0fc647c991090853a354e59b43620",

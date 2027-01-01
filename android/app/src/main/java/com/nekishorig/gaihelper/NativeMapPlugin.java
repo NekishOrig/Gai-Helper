@@ -172,7 +172,8 @@ public class NativeMapPlugin extends Plugin implements NativeMapView.Listener {
         float liveScrollCss = (mapWebView != null ? mapWebView.getScrollY() / d : 0f);
         if (mapWebView != null) {
             // Не даём overscroll-значениям увести карту за пределы страницы.
-            int contentHeightPx = (int) (mapWebView.getContentHeight() * mapWebView.getScale());
+            // getContentHeight() возвращает высоту контента в CSS-пикселях; переводим в пиксели View через density.
+            int contentHeightPx = (int) (mapWebView.getContentHeight() * d);
             int maxScrollPx = Math.max(0, contentHeightPx - mapWebView.getHeight());
             liveScrollCss = Math.max(0f, Math.min(maxScrollPx / d, liveScrollCss));
         }

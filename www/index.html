@@ -1232,7 +1232,8 @@
         }
 
         function fabulasToText(fabulas) {
-            return fabulas.map(f => `${f.part}: ${f.fabula}`).join('\n\n');
+            const pddPrefix = getContent('shared.modal.fabulaPddPrefix', '');
+            return fabulas.map(f => `${f.part}: ${f.fabula}${f.pdd ? `\n${pddPrefix}${f.pdd}` : ''}`).join('\n\n');
         }
 
         // Автоподстановка км и названия а/д по текущему результату геопозиции.
@@ -1307,7 +1308,7 @@
             return list.map(f => {
                 const raw = String((f && f.fabula) || '');
                 const resolved = applyGeoToFabulaText(raw);
-                return { part: f && f.part, fabula: resolved, geoApplied: resolved !== raw };
+                return { part: f && f.part, fabula: resolved, geoApplied: resolved !== raw, pdd: f && f.pdd ? String(f.pdd) : '' };
             });
         }
 
@@ -1927,6 +1928,7 @@
                     </div>
                     <div id="${panelId}" class="fabula-panel border-t border-blue-50 dark:border-slate-800 px-3 py-3${hiddenCls}">
                         <p class="text-xs font-mono whitespace-pre-line text-slate-800 dark:text-slate-200 leading-relaxed select-all">${escapeHtml(keepNumbersTogether(f.fabula))}</p>
+                        ${f.pdd ? `<div class="mt-2 pt-2 border-t border-blue-50 dark:border-slate-800 text-[11px] leading-snug text-sky-800 dark:text-sky-300"><span class="font-semibold">${escapeHtml(getContent('shared.modal.fabulaPddPrefix', ''))}</span>${escapeHtml(keepNumbersTogether(f.pdd))}</div>` : ''}
                     </div>
                 </div>`;
             }).join('');
