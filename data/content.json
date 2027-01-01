@@ -11,6 +11,10 @@
     "banner": {
       "kbTitle": "База знаний обновилась",
       "kbText": "Доступна новая версия базы знаний: {version}.",
+      "kbDownloadTitle": "Загрузка обновления базы знаний",
+      "kbDownloadText": "Скачиваем новую версию {version} в фоне…",
+      "kbReadyTitle": "Обновление базы знаний загружено",
+      "kbReadyText": "Новая версия {version} загружена. Перезагрузите приложение, чтобы применить изменения.",
       "updateButton": "Обновить",
       "laterButton": "Позже",
       "updating": "Загрузка обновления…",
@@ -23,16 +27,30 @@
     "release": {
       "availableTitle": "Доступно обновление {version}",
       "availableText": "Текущая версия: {current}. Новая версия: {version}.",
+      "autoDownloadingText": "Загрузка обновления {version}… {percent}%",
+      "downloadedTitle": "Обновление {version} загружено",
+      "downloadedText": "Файл обновления скачан. Нажмите «Установить», чтобы открыть установщик Android.",
+      "installButton": "Установить",
       "updateButton": "Обновить",
       "openReleaseButton": "Открыть релиз",
       "downloading": "Загрузка… {percent}%",
-      "permissionRequired": "Нужно разрешение на установку приложений из этого источника. Разрешите установку в настройках и нажмите «Обновить» ещё раз.",
+      "permissionRequired": "Нужно разрешение на установку приложений из этого источника. Разрешите установку в настройках и нажмите «Установить» ещё раз.",
       "downloadError": "Не удалось скачать обновление. Попробуйте позже или откройте релиз на GitHub.",
       "checkButton": "Проверить обновление",
       "checking": "Проверяем…",
       "upToDate": "Установлена последняя версия: {version}.",
       "availableStatus": "Доступна версия {version}.",
       "checkError": "Не удалось проверить обновления. Проверьте подключение к интернету."
+    },
+    "sourceUpdates": {
+      "manifestUrl": "https://raw.githubusercontent.com/NekishOrig/Gai-Helper/main/www/data/source_updates.json",
+      "checkIntervalHours": 6,
+      "title": "Изменения в источнике",
+      "titleCounter": "Изменения в источнике ({index} из {total})",
+      "text": "{source}: {summary}. Обнаружено {date}.",
+      "openButton": "Открыть источник",
+      "ackButton": "Ознакомлен",
+      "closeAria": "Скрыть уведомление"
     },
     "about": {
       "title": "О приложении",
@@ -123,6 +141,7 @@
     }
   },
   "nav": {
+    "ariaLabel": "Основная навигация",
     "pdd": {
       "short": "ПДД",
       "long": "Нарушения ПДД"
