@@ -1,9 +1,14 @@
-﻿const CACHE_NAME = 'gai-coap-v35';
+﻿const CACHE_NAME = 'gai-coap-v39';
 const CACHE_PREFIX = 'gai-coap-';
 const REMOTE_TILE_CACHE = 'gai-map-tiles-v2';
 const OLD_REMOTE_TILE_CACHES = ['gai-map-tiles-v1'];
 const REMOTE_TILE_CACHE_LIMIT = 6000;
-const REMOTE_TILE_PATTERN = /^https:\/\/(tile\.openstreetmap\.org|tile\.openstreetmap\.de)\/\d+\/\d+\/\d+\.png$/;
+const REMOTE_TILE_PATTERN = /^https:\/\/(tile\.openstreetmap\.org|tile\.openstreetmap\.de|[abc]\.basemaps\.cartocdn\.com\/rastertiles\/voyager)\/\d+\/\d+\/\d+\.png$/;
+// Пакет детальных тайлов региона из папки map-region/ репозитория GitHub.
+const REGION_TILE_CACHE = 'gai-map-region-v1';
+const REGION_TILE_CACHE_LIMIT = 12000;
+const REGION_TILE_PATTERN = /^https:\/\/(raw\.githubusercontent\.com|cdn\.jsdelivr\.net|cdn\.statically\.io)\/.+\/map-region\/tiles\/\d+\/\d+\/\d+\.(png|webp)$/;
+const REGION_MANIFEST_PATTERN = /^https:\/\/(raw\.githubusercontent\.com|cdn\.jsdelivr\.net|cdn\.statically\.io)\/.+\/map-region\/manifest\.json$/;
 // РўР°Р№РјР°СѓС‚ СЃРµС‚Рё РґР»СЏ РЅР°РІРёРіР°С†РёРё/РґР°РЅРЅС‹С…: РЅР° РїР»РѕС…РѕР№ СЃРµС‚Рё Р±С‹СЃС‚СЂРѕ РїРµСЂРµС…РѕРґРёРј РЅР° РєСЌС€
 const NAV_TIMEOUT_MS = 3500;
 const DATA_TIMEOUT_MS = 4000;
@@ -40,7 +45,11 @@ const assetsToCache = [
   './assets/vendor/fontawesome/webfonts/fa-brands-400.ttf',
   './assets/vendor/fontawesome/webfonts/fa-v4compatibility.woff2',
   './assets/vendor/fontawesome/webfonts/fa-v4compatibility.ttf',
+  './assets/vendor/maplibre/maplibre-gl.js',
+  './assets/vendor/maplibre/maplibre-gl.css',
   './assets/map/surgut-250km-googlelike.png',
+  './assets/map/surgut-250km-googlelike@2x.webp',
+  './assets/map/style-bright-ru.json',
   './assets/map/map-meta.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -52,10 +61,12 @@ const assetsToCache = [
 const offlineTileSets = [
   {
     path: './assets/map/tiles/region/{z}/{x}/{y}.png',
+    pathHd: './assets/map/tiles@2x/region/{z}/{x}/{y}.webp',
     ranges: { '10': { xMin: 704, xMax: 735, yMin: 272, yMax: 303 } }
   },
   {
     path: './assets/map/tiles/surgut/{z}/{x}/{y}.png',
+    pathHd: './assets/map/tiles@2x/surgut/{z}/{x}/{y}.webp',
     ranges: {
       '11': { xMin: 1439, xMax: 1444, yMin: 578, yMax: 582 },
       '12': { xMin: 2879, xMax: 2887, yMin: 1156, yMax: 1164 },
@@ -75,7 +86,11 @@ function buildOfflineTileUrls() {
       const r = set.ranges[z];
       for (let x = r.xMin; x <= r.xMax; x++) {
         for (let y = r.yMin; y <= r.yMax; y++) {
-          urls.push(set.path.replace('{z}', z).replace('{x}', x).replace('{y}', y));
+          const url = set.path.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+          urls.push(url);
+          if (set.pathHd) {
+            urls.push(set.pathHd.replace('{z}', z).replace('{x}', x).replace('{y}', y));
+          }
         }
       }
     }
@@ -157,11 +172,65 @@ async function respondRemoteTile(request) {
   }
 }
 
+async function respondRegionManifest(request) {
+  const cache = await caches.open(REGION_TILE_CACHE);
+  try {
+    const response = await fetchWithTimeout(request, DATA_TIMEOUT_MS, { cache: 'no-store' });
+    if (response && response.ok) {
+      const copy = response.clone();
+      cache.put(request, copy).catch(() => {});
+      return response;
+    }
+    throw new Error('HTTP ' + (response ? response.status : '?'));
+  } catch (err) {
+    const cached = await cache.match(request, { ignoreSearch: true });
+    if (cached) return cached;
+    return new Response('{"error":"offline"}', {
+      status: 503,
+      headers: { 'Content-Type': 'application/json; charset=utf-8' }
+    });
+  }
+}
+
+async function respondRegionTile(request) {
+  const cache = await caches.open(REGION_TILE_CACHE);
+  const cached = await cache.match(request, { ignoreSearch: true });
+  if (cached) return cached;
+  try {
+    const response = await fetch(request);
+    const contentType = response && response.headers && (response.headers.get('content-type') || '');
+    if (response && response.ok && (!contentType || contentType.toLowerCase().startsWith('image/'))) {
+      const copy = response.clone();
+      cache.put(request, copy)
+        .then(async () => {
+          const keys = await cache.keys();
+          if (keys.length > REGION_TILE_CACHE_LIMIT) {
+            await Promise.all(keys.slice(0, keys.length - REGION_TILE_CACHE_LIMIT).map(key => cache.delete(key)));
+          }
+        })
+        .catch(() => {});
+    }
+    return response;
+  } catch (err) {
+    return new Response('', { status: 504, statusText: 'Offline' });
+  }
+}
+
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
   const isSameOrigin = url.origin === self.location.origin;
+
+  // Manifest and tiles of the GitHub-hosted region package (map-region/).
+  if (!isSameOrigin && REGION_MANIFEST_PATTERN.test(url.href)) {
+    event.respondWith(respondRegionManifest(event.request));
+    return;
+  }
+  if (!isSameOrigin && REGION_TILE_PATTERN.test(url.href)) {
+    event.respondWith(respondRegionTile(event.request));
+    return;
+  }
 
   // Remote detail map tiles (OpenStreetMap Standard): cache-first and persistent
   // across SW updates so areas viewed once stay sharp offline.
