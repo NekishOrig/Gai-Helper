@@ -1,18 +1,14 @@
-# TODO: автообновление сейчас является заглушкой.
-# В репозитории отсутствует scripts/checker.py (шаг ниже завершится ошибкой),
-# а scripts/update_coap.py лишь отправляет демо-отчёт в Telegram и не парсит
-# источники и не обновляет www/data/*.json. Секреты задаются только через
-# GitHub Actions Secrets.
-name: AI CoAP Update Agent
+# Ручная проверка целостности данных.
+# Автоматическое обновление КоАП пока не реализовано: scripts/checker.py отсутствует,
+# поэтому расписание (schedule) отключено, чтобы workflow не падал.
+# Секреты в workflow не используются; при доработке токены передавать только через secrets.*.
+name: AI CoAP Data Check (manual)
 
 on:
-  schedule:
-    # Запуск первого числа каждого месяца в 09:00 утра
-    - cron: '0 9 1 * *'
-  workflow_dispatch: # Возможность запустить вручную из интерфейса GitHub
+  workflow_dispatch: # только ручной запуск из интерфейса GitHub
 
 jobs:
-  update-articles:
+  validate-data:
     runs-on: ubuntu-latest
     steps:
       - name: Клонирование репозитория
@@ -23,16 +19,18 @@ jobs:
         with:
           python-version: '3.10'
 
-      - name: Установка зависимостей
+      - name: Проверка JSON-файлов данных
         run: |
-          pip install requests beautifulsoup4
-
-      # TODO: scripts/checker.py отсутствует; заменить на реальный checker
-      # (после реализации) либо на scripts/update_coap.py, когда тот перестанет
-      # быть заглушкой.
-      - name: Запуск скрипта проверки обновлений
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: |
-          python scripts/checker.py
+          python - <<'PY'
+          import json, pathlib, sys
+          errors = []
+          for path in sorted(pathlib.Path('www/data').glob('*.json')):
+              try:
+                  json.loads(path.read_text(encoding='utf-8-sig'))
+              except Exception as e:
+                  errors.append(f'{path}: {e}')
+          if errors:
+              print('\n'.join(errors))
+              sys.exit(1)
+          print('OK: www/data/*.json valid')
+          PY
