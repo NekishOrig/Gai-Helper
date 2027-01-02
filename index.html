@@ -36,7 +36,7 @@
             user-select: none;
         }
         .map-overview {
-            background-image: url('./assets/map/surgut-250km-googlelike.png');
+            background-image: url('./assets/map/surgut-250km-googlelike@2x.webp');
             background-repeat: no-repeat;
             image-rendering: auto;
         }
@@ -3263,14 +3263,12 @@
         function renderMapOverview(z, centerX, centerY, w, h) {
             if (!mapOverview) return;
             const meta = state.mapMeta;
-            if (!meta || !meta.coverage) {
+            if (!meta || !meta.coverage || z >= 9) {
                 mapOverview.classList.add('hidden');
                 return;
             }
             mapOverview.classList.remove('hidden');
-            const overviewFile = (preferHdMapAssets() && meta.file_2x)
-                ? meta.file_2x
-                : (meta.file || 'surgut-250km-googlelike.png');
+            const overviewFile = meta.file_2x || meta.file || 'surgut-250km-googlelike@2x.webp';
             const overviewBg = `url("./assets/map/${overviewFile}")`;
             if (mapOverview.dataset.bgFile !== overviewFile) {
                 mapOverview.dataset.bgFile = overviewFile;
@@ -3465,12 +3463,14 @@
                     }
                     const lower = offlineLowerTile(z, x, y);
                     if (lower) addSource(lower, false);
-                    const regionRemote = regionRemoteTileInfo(z, x, y);
-                    if (regionRemote) {
-                        addSource(regionRemote, false);
-                    } else {
-                        const remote = remoteMapTile(z, x, y);
-                        if (remote) addSource(remote, false);
+                    if (mapNetAvailable === true && navigator.onLine !== false) {
+                        const regionRemote = regionRemoteTileInfo(z, x, y);
+                        if (regionRemote) {
+                            addSource(regionRemote, false);
+                        } else {
+                            const remote = remoteMapTile(z, x, y);
+                            if (remote) addSource(remote, false);
+                        }
                     }
                 }
             }
@@ -3807,26 +3807,11 @@
                     img.draggable = false;
                     img.decoding = 'sync';
                     img.className = 'map-tile absolute left-0 top-0 block max-w-none pointer-events-none select-none';
-                    if (!info.isBase) img.classList.add('map-tile-entering');
                     img.dataset.tz = String(info.source.z);
                     img.dataset.tx = String(info.source.x);
                     img.dataset.ty = String(info.source.y);
                     mapTilesEl.appendChild(img);
                     tiles.set(domKey, img);
-                    if (!info.isBase) {
-                        const reveal = () => {
-                            img.removeEventListener('load', reveal);
-                            img.removeEventListener('error', reveal);
-                            requestAnimationFrame(() => {
-                                requestAnimationFrame(() => img.classList.remove('map-tile-entering'));
-                            });
-                        };
-                        if (img.complete && img.naturalWidth > 0) reveal();
-                        else {
-                            img.addEventListener('load', reveal);
-                            img.addEventListener('error', reveal);
-                        }
-                    }
                 }
                 img.classList.toggle('map-tile-fallback', info.source.z < z && !info.isBase);
                 img.classList.toggle('map-tile-detail', info.source.z > z);
@@ -3883,6 +3868,7 @@
         let mapLibreLastW = 0;
         let mapLibreLastH = 0;
         let mapLibreOnlineCheckTimer = null;
+        let mapLibreOnlineProbeTimer = null;
         let mapLibreRetryTimer = null;
         let mapLibreRetryDelay = 2500;
         let mapLibreOnlineErrorCount = 0;
@@ -3906,7 +3892,7 @@
         }
         function offlineSetTileUrl(set, z, x, y) {
             if (!set) return '';
-            const template = (preferHdMapAssets() && set.path_2x) ? set.path_2x : set.path;
+            const template = set.path_2x || set.path;
             return String(template || '').replace('{z}', z).replace('{x}', x).replace('{y}', y);
         }
 
@@ -3917,6 +3903,8 @@
         // ------------------------------------------------------------------
         const REGION_CACHE_NAME = 'gai-map-region-v1';
         const REGION_CACHE_MAX_TILES = 12000;
+        const REGION_MANIFEST_STORAGE_KEY = 'gaiHelper.mapRegionManifest.v1';
+        let mapNetAvailable = null; // null — ещё не проверяли, true — сеть есть, false — офлайн
         let regionRemoteManifest = null;
         let regionRemotePromise = null;
         let regionRemoteFailedAt = 0;
@@ -3988,11 +3976,65 @@
             };
         }
 
+        function saveRegionManifestCache(manifest) {
+            if (!manifest) return;
+            try { localStorage.setItem(REGION_MANIFEST_STORAGE_KEY, JSON.stringify(manifest)); } catch (err) { /* ignore */ }
+        }
+
+        function readRegionManifestCache() {
+            try {
+                const m = JSON.parse(localStorage.getItem(REGION_MANIFEST_STORAGE_KEY) || 'null');
+                if (!m || !Array.isArray(m.templates) || !m.templates.length || !m.ranges || typeof m.ranges !== 'object') return null;
+                const templates = m.templates.map((t) => String(t || '').trim()).filter(Boolean);
+                if (!templates.length) return null;
+                const ranges = {};
+                const zooms = [];
+                Object.keys(m.ranges).forEach((key) => {
+                    const z = Number(key);
+                    const r = m.ranges[key];
+                    if (!Number.isInteger(z) || z < 1 || z > 24 || !r) return;
+                    const xMin = Number(r.xMin), xMax = Number(r.xMax), yMin = Number(r.yMin), yMax = Number(r.yMax);
+                    if (![xMin, xMax, yMin, yMax].every(Number.isFinite)) return;
+                    if (xMax < xMin || yMax < yMin) return;
+                    ranges[String(z)] = { xMin, xMax, yMin, yMax };
+                    zooms.push(z);
+                });
+                if (!zooms.length) return null;
+                zooms.sort((a, b) => a - b);
+                return {
+                    id: String(m.id || 'region'),
+                    version: String(m.version || ''),
+                    templates,
+                    ranges,
+                    minZoom: zooms[0],
+                    maxZoom: zooms[zooms.length - 1],
+                    tileSize: Number(m.tileSize) || 256,
+                    attribution: String(m.attribution || ''),
+                    url: String(m.url || '')
+                };
+            } catch (err) {
+                return null;
+            }
+        }
+
         function loadRegionManifest(force) {
             if (regionRemoteManifest && !force) return Promise.resolve(regionRemoteManifest);
             const cfg = getRegionRemoteCfg();
             if (!cfg) return Promise.resolve(null);
-            if (!force && regionRemoteFailedAt && Date.now() - regionRemoteFailedAt < 60000) return Promise.resolve(null);
+            const offlineOnly = mapNetAvailable === false || (typeof navigator !== 'undefined' && navigator.onLine === false);
+            if (offlineOnly) {
+                // В офлайн-режиме манифест берём только из локального кэша (без сетевых запросов).
+                const cached = readRegionManifestCache();
+                if (cached) {
+                    regionRemoteManifest = cached;
+                    mapLibreStyleOfflineCache = null;
+                    return Promise.resolve(cached);
+                }
+                return Promise.resolve(null);
+            }
+            if (!force && regionRemoteFailedAt && Date.now() - regionRemoteFailedAt < 60000) {
+                return Promise.resolve(regionRemoteManifest);
+            }
             if (regionRemotePromise && !force) return regionRemotePromise;
             regionRemotePromise = (async () => {
                 for (const url of cfg.manifestUrls) {
@@ -4001,6 +4043,7 @@
                         const manifest = normalizeRegionManifest(raw, url);
                         if (manifest) {
                             regionRemoteManifest = manifest;
+                            saveRegionManifestCache(manifest);
                             regionRemoteFailedAt = 0;
                             mapLibreStyleOfflineCache = null;
                             return manifest;
@@ -4008,7 +4051,16 @@
                     } catch (err) { /* пробуем следующий URL */ }
                 }
                 regionRemoteFailedAt = Date.now();
-                return null;
+                // Сеть недоступна — используем ранее сохранённый манифест (его тайлы уже в Cache Storage).
+                if (!regionRemoteManifest) {
+                    const cached = readRegionManifestCache();
+                    if (cached) {
+                        regionRemoteManifest = cached;
+                        mapLibreStyleOfflineCache = null;
+                        return cached;
+                    }
+                }
+                return regionRemoteManifest;
             })().finally(() => { regionRemotePromise = null; });
             return regionRemotePromise;
         }
@@ -4049,7 +4101,7 @@
             } catch (err) { /* ignore */ }
         }
 
-        async function regionFetchTileBuffer(url, timeoutMs) {
+        async function regionFetchTileBuffer(url, timeoutMs, cacheOnly) {
             let cache = null;
             try { if (typeof caches !== 'undefined') cache = await caches.open(REGION_CACHE_NAME); } catch (err) { cache = null; }
             if (cache) {
@@ -4058,6 +4110,8 @@
                     if (hit) return await hit.arrayBuffer();
                 } catch (err) { /* ignore */ }
             }
+            // Офлайн-слой карты никогда не ходит в сеть: показываем только закэшированные тайлы.
+            if (cacheOnly) throw new Error('region tile not cached');
             const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
             const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs || 9000) : null;
             try {
@@ -4088,7 +4142,7 @@
                     const z = Number(m[1]), x = Number(m[2]), y = Number(m[3]);
                     const info = regionRemoteTileInfo(z, x, y);
                     if (!info) throw new Error('gai-region: tile not in manifest');
-                    const data = await regionFetchTileBuffer(info.url);
+                    const data = await regionFetchTileBuffer(info.url, 9000, true);
                     return { data };
                 });
                 window.maplibregl.addProtocol('gai-osm', async (params) => {
@@ -4110,7 +4164,7 @@
             if (!center || !w || !h || state.currentPage !== 'map') return;
             const cfg = getRegionRemoteCfg();
             if (!cfg || !cfg.prefetch) return;
-            if (navigator.onLine === false) return;
+            if (mapNetAvailable === false || navigator.onLine === false) return;
             if (navigator.connection && navigator.connection.saveData) return;
             if (regionPrefetchTimer != null) clearTimeout(regionPrefetchTimer);
             regionPrefetchTimer = setTimeout(async () => {
@@ -4120,7 +4174,7 @@
                     try { manifest = await loadRegionManifest(); } catch (err) { manifest = null; }
                 }
                 if (!manifest) return;
-                if (navigator.onLine === false) return;
+                if (mapNetAvailable === false || navigator.onLine === false) return;
                 const mapZ = Math.floor(Number(z) || 0);
                 const zoomKeys = Object.keys(manifest.ranges).map(Number)
                     .filter((rz) => rz >= mapZ - 1 && rz <= mapZ + 1)
@@ -4186,9 +4240,8 @@
             return [west, latOfY(range.yMax + 1), east, latOfY(range.yMin)];
         }
 
-        function buildMapLibreOfflineStyle(meta, opts) {
-            const deferRemote = !!(opts && opts.deferRemote);
-            if (!deferRemote && meta && mapLibreStyleOfflineCache) return JSON.parse(JSON.stringify(mapLibreStyleOfflineCache));
+        function buildMapLibreOfflineStyle(meta) {
+            if (meta && mapLibreStyleOfflineCache) return JSON.parse(JSON.stringify(mapLibreStyleOfflineCache));
             const cov = getMapCoverage();
             if (!cov) return null;
             const overscale = mapLibreTileOverscale();
@@ -4200,7 +4253,7 @@
                     { id: 'local-bg', type: 'background', paint: { 'background-color': '#f6f5f5' } }
                 ]
             };
-            const imgFile = (meta && meta.file_2x) ? meta.file_2x : ((meta && meta.file) || 'surgut-250km-googlelike.png');
+            const imgFile = (meta && meta.file_2x) ? meta.file_2x : ((meta && meta.file) || 'surgut-250km-googlelike@2x.webp');
             style.sources['local-overview'] = {
                 type: 'image',
                 url: mapLibreAbsUrl('./assets/map/' + imgFile),
@@ -4211,12 +4264,15 @@
                     [cov.west, cov.south]
                 ]
             };
+            // Обзорный z8-слой — только до z9 (app-zoom < 9), как и в DOM-рендере.
+            // На z9+ region z10 уже покрывает весь регион, поэтому подложка скрыта
+            // и не накладывается на детальные тайлы.
             style.layers.push({
                 id: 'local-overview',
                 type: 'raster',
                 source: 'local-overview',
                 minzoom: MAP_MIN_ZOOM + MAPLIBRE_ZOOM_DELTA,
-                maxzoom: 10,
+                maxzoom: MAP_MIN_ZOOM + 1 + MAPLIBRE_ZOOM_DELTA,
                 paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' }
             });
             const sets = meta && meta.tiles && Array.isArray(meta.tiles.offline_sets) ? meta.tiles.offline_sets : [];
@@ -4258,35 +4314,13 @@
                 });
                 if (group.length) setLayerGroups.push(group);
             });
-            const legacyRemoteLayers = [];
-            const legacyCfg = getRemoteMapCfg();
-            const rr = regionRemoteManifest;
-            const hasRegionRemote = !!(rr && rr.templates && rr.templates.length);
-            if (!deferRemote && legacyCfg) {
-                ensureRegionProtocol();
-                const remoteOverscale = mapLibreRemoteOverscale();
-                style.sources['legacy-remote'] = {
-                    type: 'raster',
-                    tiles: ['gai-osm://tile/{z}/{x}/{y}'],
-                    tileSize: 256 >> remoteOverscale,
-                    minzoom: legacyCfg.minZ,
-                    maxzoom: Math.min(19, legacyCfg.maxZ + remoteOverscale),
-                    bounds: [cov.west, cov.south, cov.east, cov.north]
-                };
-                // Если есть map-region z11–z12 (512px), удалённые тайлы z13+ рисуем
-                // поверх растянутого z12, но не перекрываем ими более чёткие z11–z12.
-                const legacyStartAppZ = hasRegionRemote ? Math.max(legacyCfg.minZ, 13) : legacyCfg.minZ;
-                legacyRemoteLayers.push({
-                    id: 'legacy-remote',
-                    type: 'raster',
-                    source: 'legacy-remote',
-                    minzoom: legacyStartAppZ + MAPLIBRE_ZOOM_DELTA,
-                    maxzoom: 24,
-                    paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' }
-                });
-            }
+            // Офлайн-стиль не содержит сетевых слоёв (OSM/OpenFreeMap): при наличии
+            // интернета целиком включается онлайн-стиль, при отсутствии — только этот.
+            // Допустим лишь заранее закэшированный пакет map-region (gai-region читает
+            // исключительно Cache Storage и никогда не обращается к сети).
             const remoteRegionLayers = [];
-            if (!deferRemote && hasRegionRemote) {
+            const rr = regionRemoteManifest;
+            if (rr && rr.templates && rr.templates.length) {
                 ensureRegionProtocol();
                 const zooms = Object.keys(rr.ranges).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
                 const maxRz = zooms[zooms.length - 1];
@@ -4312,62 +4346,20 @@
                     });
                 });
             }
-            // z11–z12 пакета map-region снизу, удалённые z13+ поверх него: вне Сургута
-            // выше z12 не остаётся растянутого z12, а офлайн z12 остаётся фолбэком.
-            const remoteLayers = [...remoteRegionLayers, ...legacyRemoteLayers];
-            if (remoteLayers.length) {
+            if (remoteRegionLayers.length) {
                 if (setLayerGroups.length > 1) {
-                    // базовый регион z10 -> fallback OSM-источники -> пакет region (z11+) -> локальный Сургут
-                    style.layers.push(...setLayerGroups[0], ...remoteLayers);
+                    // базовый регион z10 -> кэшированный пакет region (z11+) -> локальный Сургут
+                    style.layers.push(...setLayerGroups[0], ...remoteRegionLayers);
                     for (let i = 1; i < setLayerGroups.length; i++) style.layers.push(...setLayerGroups[i]);
                 } else {
-                    style.layers.push(...remoteLayers);
+                    style.layers.push(...remoteRegionLayers);
                     setLayerGroups.forEach((group) => style.layers.push(...group));
                 }
             } else {
                 setLayerGroups.forEach((group) => style.layers.push(...group));
             }
-            if (!deferRemote) mapLibreStyleOfflineCache = style;
+            mapLibreStyleOfflineCache = style;
             return JSON.parse(JSON.stringify(style));
-        }
-
-        function addMapLibreDeferredRemoteLayers(map, attempt) {
-            if (!map || !window.maplibregl) return;
-            const tries = attempt || 0;
-            if (typeof map.isStyleLoaded === 'function' && !map.isStyleLoaded()) {
-                if (tries < 8) {
-                    setTimeout(() => {
-                        if (mapLibre === map && mapLibreMode === 'offline') {
-                            addMapLibreDeferredRemoteLayers(map, tries + 1);
-                        }
-                    }, 250);
-                }
-                return;
-            }
-            const full = buildMapLibreOfflineStyle(state.mapMeta);
-            if (!full || !full.sources || !Array.isArray(full.layers)) return;
-            const isRemoteSourceId = (id) => id === 'legacy-remote' || String(id).startsWith('region-remote-');
-            for (const id of Object.keys(full.sources)) {
-                if (!isRemoteSourceId(id) || map.getSource(id)) continue;
-                try { map.addSource(id, full.sources[id]); } catch (err) { /* ignore */ }
-            }
-            const remoteLayerIds = new Set(full.layers
-                .filter((layer) => layer && (layer.id === 'legacy-remote' || String(layer.id).startsWith('region-remote-')))
-                .map((layer) => layer.id));
-            if (!remoteLayerIds.size) return;
-            let beforeId = null;
-            const firstRemoteIdx = full.layers.findIndex((layer) => layer && remoteLayerIds.has(layer.id));
-            for (let i = firstRemoteIdx + 1; i < full.layers.length; i++) {
-                const id = full.layers[i] && full.layers[i].id;
-                if (id && !remoteLayerIds.has(id)) { beforeId = id; break; }
-            }
-            for (const layer of full.layers) {
-                if (!layer || !remoteLayerIds.has(layer.id) || map.getLayer(layer.id)) continue;
-                try {
-                    if (beforeId && map.getLayer(beforeId)) map.addLayer(layer, beforeId);
-                    else map.addLayer(layer);
-                } catch (err) { /* ignore */ }
-            }
         }
 
         async function getMapLibreOnlineStyle() {
@@ -4400,21 +4392,27 @@
         }
 
         async function probeMapLibreOnline() {
-            if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                mapNetAvailable = false;
+                return false;
+            }
             const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
             const timer = ctrl ? setTimeout(() => ctrl.abort(), 2800) : null;
+            let ok = false;
             try {
                 const res = await fetch('https://tiles.openfreemap.org/planet', {
                     method: 'GET',
                     cache: 'no-store',
                     signal: ctrl ? ctrl.signal : undefined
                 });
-                return !!(res && res.ok);
+                ok = !!(res && res.ok);
             } catch (err) {
-                return false;
+                ok = false;
             } finally {
                 if (timer) clearTimeout(timer);
             }
+            mapNetAvailable = ok;
+            return ok;
         }
 
         function updateMapLibreUi() {
@@ -4493,10 +4491,31 @@
             scheduleMapLibreUi();
         }
 
+        function scheduleMapLibreOnlineProbe() {
+            if (mapLibreOnlineProbeTimer) clearTimeout(mapLibreOnlineProbeTimer);
+            mapLibreOnlineProbeTimer = setTimeout(async () => {
+                mapLibreOnlineProbeTimer = null;
+                if (!mapLibre || mapLibreMode !== 'online') return;
+                if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+                    scheduleMapLibreOnlineProbe();
+                    return;
+                }
+                const ok = await probeMapLibreOnline();
+                if (!mapLibre || mapLibreMode !== 'online') return;
+                if (!ok) {
+                    applyMapLibreConnectivity(false, { force: true });
+                    return;
+                }
+                scheduleMapLibreOnlineProbe();
+            }, 20000);
+        }
+
+        let mapLibreConnectivitySeq = 0;
         async function applyMapLibreConnectivity(online, opts) {
             if (!mapLibre) return;
             const target = online ? 'online' : 'offline';
             if (mapLibreMode === target && !(opts && opts.force)) return;
+            const seq = ++mapLibreConnectivitySeq;
             let style = null;
             let useOnline = !!online;
             if (useOnline) {
@@ -4506,17 +4525,27 @@
                     useOnline = false;
                 }
             }
-            if (!useOnline) {
+            // Пока шёл await, режим мог измениться (повторный online/offline) — не применяем устаревший.
+            if (seq !== mapLibreConnectivitySeq || !mapLibre) return;
+            if (useOnline) {
+                mapNetAvailable = true;
+            } else {
+                mapNetAvailable = false;
                 ensureRegionProtocol();
                 try { await loadRegionManifest(); } catch (err) { /* ignore */ }
-                style = buildMapLibreOfflineStyle(state.mapMeta, { deferRemote: true });
+                if (seq !== mapLibreConnectivitySeq || !mapLibre) return;
+                style = buildMapLibreOfflineStyle(state.mapMeta);
             }
-            if (!style || !mapLibre) return;
+            if (!style || seq !== mapLibreConnectivitySeq || !mapLibre) return;
             mapLibreMode = useOnline ? 'online' : 'offline';
             mapLibreOnlineErrorCount = 0;
             if (mapLibreOnlineCheckTimer) {
                 clearTimeout(mapLibreOnlineCheckTimer);
                 mapLibreOnlineCheckTimer = null;
+            }
+            if (mapLibreOnlineProbeTimer) {
+                clearTimeout(mapLibreOnlineProbeTimer);
+                mapLibreOnlineProbeTimer = null;
             }
             if (mapLibreRetryTimer) {
                 clearTimeout(mapLibreRetryTimer);
@@ -4533,13 +4562,9 @@
                     try { loaded = mapLibre.isSourceLoaded('openmaptiles'); } catch (err) { /* ignore */ }
                     if (!loaded) applyMapLibreConnectivity(false);
                 }, 4500);
+                scheduleMapLibreOnlineProbe();
             } else {
                 scheduleMapLibreOfflineRetry();
-                // Сетевые слои добавляем после отрисовки локальной карты: недоступный
-                // источник не должен блокировать загрузку/перерисовку офлайн-карты.
-                setTimeout(() => {
-                    if (mapLibre && mapLibreMode === 'offline') addMapLibreDeferredRemoteLayers(mapLibre);
-                }, 400);
             }
             scheduleMapLibreUi();
         }
@@ -4569,8 +4594,9 @@
                 }
             }
             if (!useOnline) {
+                mapNetAvailable = false;
                 try { await loadRegionManifest(); } catch (err) { /* ignore */ }
-                style = buildMapLibreOfflineStyle(meta, { deferRemote: true });
+                style = buildMapLibreOfflineStyle(meta);
             }
             if (!style) throw new Error('map style unavailable');
             const z = Math.max(MAP_MIN_ZOOM, Math.min(mapMaxZoom(), Number(state.mapZoom) || mapDefaultZoom()));
@@ -4595,6 +4621,10 @@
             mapLibre = map;
             mapLibreMode = useOnline ? 'online' : 'offline';
             mapLibreOnlineErrorCount = 0;
+            // Сразу скрываем DOM-подложку (overview/тайлы): одновременно с MapLibre
+            // не должно отображаться два движка/слоя карты.
+            if (mapViewport) mapViewport.classList.add('maplibre-mode');
+            if (mapLibreEl) mapLibreEl.classList.remove('hidden');
             try { map.touchZoomRotate.disableRotation(); } catch (err) { /* ignore */ }
             map.on('move', onMapLibreMove);
             map.on('zoom', onMapLibreMove);
@@ -4624,7 +4654,6 @@
             });
             mapLibreLastW = 0;
             mapLibreLastH = 0;
-            if (!useOnline) addMapLibreDeferredRemoteLayers(map);
             scheduleRegionPrefetch(mapLibreZoomToApp(map.getZoom()), { lat: map.getCenter().lat, lon: map.getCenter().lng },
                 mapViewport ? mapViewport.clientWidth : 0, mapViewport ? mapViewport.clientHeight : 0);
             if (mapLibreMode === 'online') {
@@ -4635,6 +4664,7 @@
                     try { loaded = mapLibre.isSourceLoaded('openmaptiles'); } catch (err) { /* ignore */ }
                     if (!loaded) applyMapLibreConnectivity(false);
                 }, 4500);
+                scheduleMapLibreOnlineProbe();
             } else {
                 scheduleMapLibreOfflineRetry();
             }
@@ -4654,8 +4684,6 @@
             try {
                 await createMapLibre();
                 if (!mapLibre) return;
-                if (mapViewport) mapViewport.classList.add('maplibre-mode');
-                if (mapLibreEl) mapLibreEl.classList.remove('hidden');
                 updateMapLibreUi();
             } catch (err) {
                 console.warn('Векторная карта недоступна, используется растровая карта:', err);
@@ -4666,6 +4694,10 @@
                 if (mapLibreOnlineCheckTimer) {
                     clearTimeout(mapLibreOnlineCheckTimer);
                     mapLibreOnlineCheckTimer = null;
+                }
+                if (mapLibreOnlineProbeTimer) {
+                    clearTimeout(mapLibreOnlineProbeTimer);
+                    mapLibreOnlineProbeTimer = null;
                 }
                 if (mapViewport) mapViewport.classList.remove('maplibre-mode');
                 if (mapLibreEl) mapLibreEl.classList.add('hidden');
@@ -4760,9 +4792,20 @@
             const viewLeft = centerX - w / 2;
             const viewTop = centerY - h / 2;
 
-            renderMapOverview(z, centerX, centerY, w, h);
-            renderMapTiles(z, centerX, centerY, w, h);
-            scheduleMapPreload(z, center, w, h);
+            // Пока инициализируется MapLibre (проверка сети/стиля), не показываем
+            // растровые DOM-тайлы: иначе офлайн-слой мелькает под/вместе с онлайн-картой.
+            const waitingMapLibre = !mapLibre && !mapLibreFailed && !!window.maplibregl && !!mapLibreEl
+                && !shouldUseNativeMap() && state.currentPage === 'map';
+            if (waitingMapLibre) {
+                if (mapOverview) mapOverview.classList.add('hidden');
+                if (mapTilesEl) mapTilesEl.innerHTML = '';
+                state.mapTileEls.clear();
+                initMapLibreIfNeeded();
+            } else {
+                renderMapOverview(z, centerX, centerY, w, h);
+                renderMapTiles(z, centerX, centerY, w, h);
+                scheduleMapPreload(z, center, w, h);
+            }
 
             const pos = displayGeoPos();
             let posInsideCoverage = false;
@@ -5043,7 +5086,7 @@
                 }
                 state.mapZoom = mapDefaultZoom();
                 bindMapGestures();
-                if (getRegionRemoteCfg()) {
+                if (getRegionRemoteCfg() && mapNetAvailable === true) {
                     loadRegionManifest().then((m) => {
                         if (m && !mapLibre && !isNativeMapActive() && state.currentPage === 'map') renderMap();
                     }).catch(() => {});
@@ -5103,11 +5146,17 @@
             });
         }
         window.addEventListener('offline', () => {
+            mapNetAvailable = false;
+            if (mapLibreOnlineProbeTimer) {
+                clearTimeout(mapLibreOnlineProbeTimer);
+                mapLibreOnlineProbeTimer = null;
+            }
             if (mapLibreRetryTimer) {
                 clearTimeout(mapLibreRetryTimer);
                 mapLibreRetryTimer = null;
             }
             if (mapLibre && mapLibreMode !== 'offline') applyMapLibreConnectivity(false, { force: true });
+            else if (!mapLibre && state.currentPage === 'map') renderMap();
         });
         window.addEventListener('online', () => {
             if (mapLibreRetryTimer) {
@@ -5117,6 +5166,10 @@
             if (mapLibre && mapLibreMode !== 'online') {
                 probeMapLibreOnline().then((ok) => {
                     if (ok && mapLibre && mapLibreMode !== 'online') applyMapLibreConnectivity(true, { force: true });
+                });
+            } else if (!mapLibre) {
+                probeMapLibreOnline().then((ok) => {
+                    if (!mapLibre && ok && state.currentPage === 'map') renderMap();
                 });
             }
             // Появилась сеть — сразу проверяем обновления в фоне и показываем плашку, если они есть.

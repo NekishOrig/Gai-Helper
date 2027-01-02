@@ -13,6 +13,10 @@ body {
    а нативная карта рассинхронизируется с рамкой #mapWrap. */
 html, body {
     overscroll-behavior: none;
+    background-color: #f0f9ff;
+}
+html.dark, html.dark body {
+    background-color: #020617;
 }
 
 /* Подсветка элементов фабулы только при настоящем наведении:
@@ -219,13 +223,10 @@ p, li, summary {
 /* Стили карты встроены в index.html (критичные для отрисовки слоёв) */
 
 /* Анимации */
-.page-content {
-    animation: pageFade .2s ease-out;
-}
-@keyframes pageFade {
-    from { opacity: 0; transform: translateY(4px); }
-    to { opacity: 1; transform: translateY(0); }
-}
+/* У вкладок нет fade/сдвига при показе: анимация на .page-content
+   перезапускалась при смене вкладки (hidden → flex), давала вспышку
+   и сдвигала sticky-шапку вниз на 4px — сверху мелькала светлая полоса,
+   а переключение ощущалось как перезагрузка страницы. */
 #detailModal:not(.hidden) .modal-panel {
     animation: modalIn .18s ease-out;
 }
@@ -242,5 +243,5 @@ p, li, summary {
     50% { opacity: .45; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .page-content, #detailModal:not(.hidden) .modal-panel, .geo-pulse { animation: none; }
+    #detailModal:not(.hidden) .modal-panel, .geo-pulse { animation: none; }
 }
