@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = 'gai-coap-v62';
+﻿const CACHE_NAME = 'gai-coap-v67';
 const CACHE_PREFIX = 'gai-coap-';
 const REMOTE_TILE_CACHE = 'gai-map-tiles-v3';
 const OLD_REMOTE_TILE_CACHES = ['gai-map-tiles-v1', 'gai-map-tiles-v2', 'gai-map-styled-v1'];
@@ -303,17 +303,27 @@ self.addEventListener('fetch', event => {
 
   // РћСЃС‚Р°Р»СЊРЅС‹Рµ Р»РѕРєР°Р»СЊРЅС‹Рµ СЂРµСЃСѓСЂСЃС‹ (HTML, CSS, JS, С€СЂРёС„С‚С‹, РёРєРѕРЅРєРё, PNG, С‚Р°Р№Р»С‹):
   // РєСЌС€ в†’ СЃРµС‚СЊ СЃ СЃРѕС…СЂР°РЅРµРЅРёРµРј РІ РєСЌС€. РўР°Р№Р»С‹ РїРѕСЃР»Рµ install СѓР¶Рµ РІ РєСЌС€Рµ.
+  // Точное совпадение ключа вместо caches.match({ignoreSearch:true}): при
+  // тысячах офлайн-тайлов ignoreSearch заставляет перебирать весь кэш и
+  // каждый тайл/картинка грузятся заметно дольше (на карте — «тормоза»).
   event.respondWith(
-    caches.match(event.request, { ignoreSearch: true }).then(response => {
-      if (response) return response;
-      return fetch(event.request).then(networkResponse => {
-        if (networkResponse && networkResponse.ok) {
-          const copy = networkResponse.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
-        }
-        return networkResponse;
-      });
-    })
+    caches.open(CACHE_NAME).then(cache =>
+      cache.match(event.request).then(response => {
+        if (response) return response;
+        return caches.match(event.request, { ignoreSearch: true }).then(fallback => {
+          if (fallback) return fallback;
+          return fetch(event.request).then(networkResponse => {
+            if (networkResponse && networkResponse.ok) {
+              const copy = networkResponse.clone();
+              caches.open(CACHE_NAME)
+                .then(c => c.put(event.request, copy))
+                .catch(() => {});
+            }
+            return networkResponse;
+          });
+        });
+      })
+    )
   );
 });
 
