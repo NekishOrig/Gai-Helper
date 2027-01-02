@@ -3408,8 +3408,9 @@
             return { url: firstUrl, sources, z, x, y, exact: true, remote: true };
         }
 
-        function collectMapTilePlan(z, centerX, centerY, w, h, margin) {
+        function collectMapTilePlan(z, centerX, centerY, w, h, margin, opts) {
             const needed = new Map();
+            const skipHigher = !!(opts && opts.skipHigher);
             if (z < 9) return needed;
             const T = MAP_TILE_SIZE;
             const viewLeft = centerX - w / 2;
@@ -3450,7 +3451,7 @@
                         if (lowerBase) addSource(lowerBase, true);
                         continue;
                     }
-                    const higher = offlineHigherTiles(z, x, y);
+                    const higher = skipHigher ? { tiles: [], full: false } : offlineHigherTiles(z, x, y);
                     if (higher.tiles.length) {
                         // Если детальные тайлы закрывают не весь тайл — под ними
                         // оставляем базовый слой, чтобы не было дырок.
@@ -3478,24 +3479,59 @@
         }
 
         const MAP_PRELOAD_LIMIT = 220;
+        const MAP_PRELOAD_QUEUE_LIMIT = 90;
+        // Предзагрузка идёт по 2 изображения: иначе сотни запросов забивают
+        // соединения, и видимые тайлы/обзорная подложка ждут загрузки секундами.
+        const MAP_PRELOAD_CONCURRENCY = 2;
+        let mapPreloadQueue = [];
+        let mapPreloadActive = 0;
+        let mapPreloadDrainTimer = null;
+        function drainMapPreloadQueue() {
+            if (mapPreloadDrainTimer != null) return;
+            mapPreloadDrainTimer = setTimeout(() => {
+                mapPreloadDrainTimer = null;
+                while (mapPreloadActive < MAP_PRELOAD_CONCURRENCY && mapPreloadQueue.length) {
+                    const item = mapPreloadQueue.shift();
+                    const url = item && item.url;
+                    if (!url || state.mapPreloadEls.has(url)) continue;
+                    const img = new Image();
+                    img.decoding = 'async';
+                    img.fetchPriority = item.priority || 'low';
+                    let settled = false;
+                    const done = () => {
+                        if (settled) return;
+                        settled = true;
+                        mapPreloadActive = Math.max(0, mapPreloadActive - 1);
+                        if (mapPreloadQueue.length) drainMapPreloadQueue();
+                    };
+                    img.onload = done;
+                    img.onerror = done;
+                    img.src = url;
+                    if (typeof img.decode === 'function') img.decode().catch(() => {});
+                    state.mapPreloadEls.set(url, img);
+                    while (state.mapPreloadEls.size > MAP_PRELOAD_LIMIT) {
+                        const oldest = state.mapPreloadEls.keys().next().value;
+                        state.mapPreloadEls.delete(oldest);
+                    }
+                    mapPreloadActive++;
+                }
+            }, 0);
+        }
         function preloadMapTileUrl(url, priority) {
             if (!url || state.mapPreloadEls.has(url)) return;
-            const img = new Image();
-            img.decoding = 'async';
-            img.fetchPriority = priority || 'auto';
-            img.src = url;
-            if (typeof img.decode === 'function') img.decode().catch(() => {});
-            state.mapPreloadEls.set(url, img);
-            while (state.mapPreloadEls.size > MAP_PRELOAD_LIMIT) {
-                const oldest = state.mapPreloadEls.keys().next().value;
-                state.mapPreloadEls.delete(oldest);
+            if (mapPreloadQueue.some((item) => item && item.url === url)) return;
+            mapPreloadQueue.push({ url, priority: priority || 'low' });
+            if (mapPreloadQueue.length > MAP_PRELOAD_QUEUE_LIMIT) {
+                mapPreloadQueue.splice(0, mapPreloadQueue.length - MAP_PRELOAD_QUEUE_LIMIT);
             }
+            drainMapPreloadQueue();
         }
 
         function takePreloadedMapImage(url) {
             if (!url || !state.mapPreloadEls.has(url)) return null;
             const img = state.mapPreloadEls.get(url);
             state.mapPreloadEls.delete(url);
+            try { img.fetchPriority = 'high'; } catch (err) { /* ignore */ }
             return img;
         }
 
@@ -3729,7 +3765,10 @@
                 for (let pz = Math.max(MAP_MIN_ZOOM, startZ); pz <= Math.min(maxZ, endZ); pz++) {
                     const cx = lonToWorldX(targetCenter.lon, pz);
                     const cy = latToWorldY(targetCenter.lat, pz);
-                    const plan = collectMapTilePlan(pz, cx, cy, w, h, pz >= z - 1 && pz <= z + 2 ? 1 : 0);
+                    const margin = (pz >= z - 1 && pz <= z + 1) ? 1 : 0;
+                    // Для меньших зумов не разворачиваем заранее детальные тайлы
+                    // (иначе один z9 превращается в ~100 z10-запросов поверх текущих).
+                    const plan = collectMapTilePlan(pz, cx, cy, w, h, margin, { skipHigher: pz < z });
                     plan.forEach(info => {
                         // Remote detail tiles are only fetched for the current viewport
                         // in renderMapTiles; don't prefetch them aggressively.
@@ -3750,26 +3789,41 @@
             for (let pz = Math.max(MAP_MIN_ZOOM, lowerStart); pz < z; pz++) {
                 preloadTarget(center, pz, pz);
             }
-            // Текущий центр: текущий и следующие 3 зума.
-            preloadTarget(center, z, z + 3);
+            // Текущий центр: текущий и следующие 2 зума.
+            preloadTarget(center, z, z + 2);
             // Точка GPS: кнопка «найти меня» прыгает на z14, поэтому заранее
-            // готовим тайлы z14–maxZ вокруг координат пользователя.
+            // готовим тайлы z14–z15 вокруг координат пользователя.
             const pos = state.geoPos;
             if (pos && Number.isFinite(pos.lat) && Number.isFinite(pos.lon) && isInsideCoverage(pos.lat, pos.lon)) {
                 const farFromCenter = Math.abs(pos.lat - center.lat) > 0.002 || Math.abs(pos.lon - center.lon) > 0.002;
                 if (farFromCenter || z < 14) {
-                    preloadTarget(pos, Math.max(z, 14), maxZ);
+                    const gpsStart = Math.max(z, 14);
+                    preloadTarget(pos, gpsStart, Math.min(maxZ, gpsStart + 1));
                 }
             }
         }
 
+        function mapRenderedTilesPending() {
+            let pending = false;
+            state.mapTileEls.forEach((img) => {
+                if (img && img.complete === false) pending = true;
+            });
+            return pending;
+        }
+
         let mapPreloadTimer = null;
-        function scheduleMapPreload(z, center, w, h) {
+        function scheduleMapPreload(z, center, w, h, attempt) {
             if (mapPreloadTimer != null) clearTimeout(mapPreloadTimer);
+            const tries = attempt || 0;
             mapPreloadTimer = setTimeout(() => {
                 mapPreloadTimer = null;
+                if (state.currentPage === 'map' && mapRenderedTilesPending() && tries < 20) {
+                    // Сначала даём загрузиться видимым тайлам и обзорной подложке.
+                    scheduleMapPreload(z, center, w, h, tries + 1);
+                    return;
+                }
                 preloadMapTilesAround(z, center, w, h);
-            }, 30);
+            }, tries ? 160 : 60);
         }
 
         let mapRefreshTimer = null;
@@ -3794,6 +3848,7 @@
                     img = (info.source.remote || info.source.regionRemote) ? null : takePreloadedMapImage(info.source.url);
                     if (!img) {
                         img = new Image();
+                        try { img.fetchPriority = 'high'; } catch (err) { /* ignore */ }
                         if (info.source.remote) {
                             loadRemoteTileInto(img, info.source);
                         } else if (info.source.regionRemote) {
@@ -4376,19 +4431,39 @@
                 mapLibreRetryTimer = null;
                 if (!mapLibre || mapLibreMode !== 'offline') return;
                 if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-                    mapLibreRetryDelay = Math.min(15000, mapLibreRetryDelay * 1.5);
+                    mapLibreRetryDelay = Math.min(60000, mapLibreRetryDelay * 1.5);
                     scheduleMapLibreOfflineRetry();
                     return;
                 }
                 const ok = await probeMapLibreOnline();
                 if (ok && mapLibre && mapLibreMode === 'offline') {
-                    mapLibreRetryDelay = 2500;
                     applyMapLibreConnectivity(true, { force: true });
                 } else if (mapLibre && mapLibreMode === 'offline') {
-                    mapLibreRetryDelay = Math.min(15000, mapLibreRetryDelay * 1.5);
+                    mapLibreRetryDelay = Math.min(60000, mapLibreRetryDelay * 1.5);
                     scheduleMapLibreOfflineRetry();
                 }
             }, mapLibreRetryDelay);
+        }
+
+        async function probeUrlOk(url, timeoutMs) {
+            const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+            try {
+                const res = await fetch(url, {
+                    method: 'GET',
+                    cache: 'no-store',
+                    signal: ctrl ? ctrl.signal : undefined
+                });
+                if (!res || !res.ok) return false;
+                // Ждём тело целиком: заголовки могут прийти быстро, а загрузка
+                // зависнуть — тогда MapLibre тоже завис бы на этом ресурсе.
+                const buf = await res.arrayBuffer();
+                return buf.byteLength > 0;
+            } catch (err) {
+                return false;
+            } finally {
+                if (timer) clearTimeout(timer);
+            }
         }
 
         async function probeMapLibreOnline() {
@@ -4396,21 +4471,25 @@
                 mapNetAvailable = false;
                 return false;
             }
-            const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-            const timer = ctrl ? setTimeout(() => ctrl.abort(), 2800) : null;
-            let ok = false;
+            // Проверяем не только /planet, но и спрайт стиля: иначе при
+            // доступном /planet и недоступном CDN спрайтов карта постоянно
+            // переключается online -> пустой online-стиль -> offline.
+            const planetPromise = probeUrlOk('https://tiles.openfreemap.org/planet', 2800);
+            let spritePromise = Promise.resolve(true);
             try {
-                const res = await fetch('https://tiles.openfreemap.org/planet', {
-                    method: 'GET',
-                    cache: 'no-store',
-                    signal: ctrl ? ctrl.signal : undefined
-                });
-                ok = !!(res && res.ok);
+                const style = await getMapLibreOnlineStyle();
+                const sprite = style && typeof style.sprite === 'string' ? style.sprite.trim() : '';
+                if (sprite) {
+                    const suffix = (Number(window.devicePixelRatio) || 1) > 1 ? '@2x.json' : '.json';
+                    // Проверяем описание спрайта вместе с телом ответа, иначе
+                    // карта «зависает» на пустом online-стиле.
+                    spritePromise = probeUrlOk(sprite + suffix, 2800);
+                }
             } catch (err) {
-                ok = false;
-            } finally {
-                if (timer) clearTimeout(timer);
+                spritePromise = Promise.resolve(false);
             }
+            const results = await Promise.all([planetPromise, spritePromise]);
+            const ok = !!(results[0] && results[1]);
             mapNetAvailable = ok;
             return ok;
         }
@@ -4560,7 +4639,12 @@
                     if (!mapLibre || mapLibreMode !== 'online') return;
                     let loaded = false;
                     try { loaded = mapLibre.isSourceLoaded('openmaptiles'); } catch (err) { /* ignore */ }
-                    if (!loaded) applyMapLibreConnectivity(false);
+                    if (!loaded) {
+                        mapLibreRetryDelay = Math.min(60000, Math.max(5000, mapLibreRetryDelay * 2));
+                        applyMapLibreConnectivity(false);
+                        return;
+                    }
+                    mapLibreRetryDelay = 2500;
                 }, 4500);
                 scheduleMapLibreOnlineProbe();
             } else {
@@ -4625,6 +4709,11 @@
             // не должно отображаться два движка/слоя карты.
             if (mapViewport) mapViewport.classList.add('maplibre-mode');
             if (mapLibreEl) mapLibreEl.classList.remove('hidden');
+            // Сразу подгоняем canvas под контейнер: до события load MapLibre
+            // держит размер по умолчанию 400x300 (обрезанная/пустая карта).
+            mapLibreLastW = 0;
+            mapLibreLastH = 0;
+            updateMapLibreUi();
             try { map.touchZoomRotate.disableRotation(); } catch (err) { /* ignore */ }
             map.on('move', onMapLibreMove);
             map.on('zoom', onMapLibreMove);
@@ -4662,7 +4751,12 @@
                     if (!mapLibre || mapLibreMode !== 'online') return;
                     let loaded = false;
                     try { loaded = mapLibre.isSourceLoaded('openmaptiles'); } catch (err) { /* ignore */ }
-                    if (!loaded) applyMapLibreConnectivity(false);
+                    if (!loaded) {
+                        mapLibreRetryDelay = Math.min(60000, Math.max(5000, mapLibreRetryDelay * 2));
+                        applyMapLibreConnectivity(false);
+                        return;
+                    }
+                    mapLibreRetryDelay = 2500;
                 }, 4500);
                 scheduleMapLibreOnlineProbe();
             } else {
@@ -4678,6 +4772,14 @@
             if (state.currentPage !== 'map') return;
             if (!window.maplibregl || !mapLibreEl) {
                 mapLibreFailed = true;
+                // Запасной DOM-рендер тоже должен знать о наличии сети, иначе
+                // онлайн-тайлы за пределами встроенного офлайн-пакета не грузятся.
+                if (mapNetAvailable === null) {
+                    probeMapLibreOnline().then(() => {
+                        if (!mapLibre && state.currentPage === 'map' && state.mapMeta) renderMap();
+                    });
+                }
+                renderMap();
                 return;
             }
             mapLibreInitStarted = true;
